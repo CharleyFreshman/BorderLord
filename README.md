@@ -2,11 +2,11 @@
 
 **A Strategy Card Exploration Game · 隐藏土地探索 / 花色匹配 / 角色技能 / 同时提交**
 
-Border Lord 是一款中世纪魔幻领主题材的卡牌探索桌游原型：四色领主在暗牌地图上开荒，踩到与自己同花色的土地即可占领计分，J/Q/K 人物牌提供移动技能。
+Border Lord 是一款中世纪魔幻领主题材的卡牌探索桌游原型：四色领主在暗牌地图上开荒，踩到与自己同花色的土地即可占领计分，J/Q/K 人物牌提供移动技能。最初灵感来自 @简笔画（ssj同学）。
 
 ## 快速开始
 
-1. 使用 Chrome、Edge 或 Firefox 打开 `web/index.html`（也可 `python -m http.server` 后访问）。
+1. 使用 Chrome、Edge 或 Firefox 打开 `index.html`（也可 `python -m http.server` 后访问）。
 2. 在开始界面选择人数、人机难度与地图参数，点击「开始游戏」。
 3. 你只需先选花色、再选角色牌，然后在地图上点选出生地；其余领主的花色、角色与出生地由系统随机分配。
 4. 每轮选择行动：点类别后在地图上点目标格（开荒固定为脚下土地，无需点格），再点「确认提交」；全部提交后按本轮开始时的积分从低到高结算，同分随机。
@@ -52,12 +52,12 @@ Border Lord 是一款中世纪魔幻领主题材的卡牌探索桌游原型：�
 
 ## 卡面美术替换
 
-界面按以下路径自动加载卡面图，检测到 `web/assets/cards/back.png` 即切换到图片牌面，缺失的文件自动回退到文字牌面：
+界面按以下路径自动加载卡面图，检测到 `assets/cards/back.png` 即切换到图片牌面，缺失的文件自动回退到文字牌面：
 
 ```
-web/assets/cards/back.png
-web/assets/cards/{suit}-{value}.png     # spades-1.png … spades-8.png
-web/assets/cards/{suit}-{rank}.png      # spades-J.png / hearts-Q.png / diamonds-K.png
+assets/cards/back.png
+assets/cards/{suit}-{value}.png     # spades-1.png … spades-8.png
+assets/cards/{suit}-{rank}.png      # spades-J.png / hearts-Q.png / diamonds-K.png
 ```
 
 替换或新增图片即可换风格，无需改代码（配置见 `config.json` 的 `card_art`）。
@@ -99,8 +99,8 @@ for player_id, pos in enumerate([(1, 1), (1, 3), (3, 1), (3, 3)]):
 
 ## 文件结构
 
-- `web/index.html`：浏览器对战界面（开始界面、角色/出生选择、地图交互、人机、结算与日志）。
-- `web/assets/cards/`：可选卡面图片目录，放入图片即自动启用。
+- `index.html`：浏览器对战界面（开始界面、角色/出生选择、地图交互、人机、结算与日志）。
+- `assets/cards/`：可选卡面图片目录，放入图片即自动启用。
 - `poker_game/engine.py`：Python 规则引擎。
 - `poker_game/__init__.py`：公开 API。
 - `config.json`：默认参数、版本预设、技能与卡面配置。
