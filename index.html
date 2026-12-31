@@ -133,9 +133,9 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
     <section class="panel"><h2 class="title">行动记录</h2><div id="log" class="log"><div>等待开局。</div></div></section>
     <section class="panel"><h2 class="title">技能</h2>
       <ul class="rules">
-        <li><b>J 直线冲刺</b>：同方向前进两格，路径不可有角色。</li>
-        <li><b>Q 直角转向</b>：第一格后必须转 90°，再走一格。</li>
-        <li><b>K 跳跃</b>：跳过前方连续的玩家、空格或已占领土地，落在其后第一块未占领且无人的土地（已翻开未占领也可落）；前方无物可跳则不能跳。</li>
+        <li><b>J 直线冲刺</b>：朝一个方向前进两格，路径上不能有玩家或空格。</li>
+        <li><b>Q 直角转向</b>：朝一个方向前进一格后转 90° 再走一格，路径上不能有玩家或空格。</li>
+        <li><b>K 连续跳跃</b>：跳过前方连续的玩家、空格和已占领土地，落在第一块无人土地上，没有目标则不能跳越。</li>
         <li>技能移动占一次行动，抵达后需下一轮开荒。</li>
       </ul>
     </section>
@@ -213,9 +213,9 @@ const RANKS=['J','Q','K'];
 const RVAL={J:0,Q:0,K:0};
 const SKILLDESC={J:'直线冲刺两格',Q:'转角移动两格',K:'跳过障碍落无主地'};
 const LEVELS={
-  easy:{name:'简单',greedy:.50,noise:9,distW:.6,chargeW:5},
-  normal:{name:'普通',greedy:.75,noise:3,distW:1.4,chargeW:2.5},
-  hard:{name:'困难',greedy:1,noise:.8,distW:2.2,chargeW:1}
+  easy:{name:'简单',greedy:.18,noise:18,distW:0,chargeW:10},
+  normal:{name:'普通',greedy:.55,noise:1.2,distW:2.8,chargeW:2.5,perfectDist:1},
+  hard:{name:'困难',greedy:.9,noise:1.5,distW:3.5,chargeW:4,perfectDist:1,goalW:1,charW:3,deferW:.5,blockW:3}
 };
 /* 卡面图片接口：把图片放到 assets/cards/ 下即自动启用。
    back.png、spades-1..N.png、spades-J.png / hearts-Q.png 等；缺失的文件自动回退到文字牌面。 */
@@ -476,11 +476,11 @@ function renderBar(){
   const me=G.players[0];
   const on=c=>ui.cat===c?' active':'';
   let html='<span class="hint">本轮行动</span>';
-  html+=`<button data-c="move" class="${on('move')}">移动</button>`;
+  html+=`<button data-c="move" class="${on('move')}" ${ui.cat==='move'?'disabled':''}>移动</button>`;
   html+=`<button data-c="explore" class="${on('explore')}" ${canExplore(me)?'':'disabled'}>开荒</button>`;
   for(const r of RANKS){
     const left=me.charges[r],valid=left>0&&skillActions(me,r).length>0;
-    html+=`<button data-c="s${r}" class="${on('s'+r)}" ${valid?'':'disabled'}>${r} 技能 · ${left}</button>`;
+    html+=`<button data-c="s${r}" class="${on('s'+r)}" ${valid&&ui.cat!=='s'+r?'':'disabled'}>${r} 技能 · ${left}</button>`;
   }
   if(ui.pending)html+=`<span class="hint">已选：<b>${actText(ui.pending)}</b></span><button class="primary" id="btnConfirm">确认提交</button><button id="btnCancel">取消</button>`;
   else html+='<span class="hint">选择类别后在地图上点目标格（有人的格子不可进入）；开荒直接点按钮提交</span>';
@@ -490,7 +490,7 @@ function renderBar(){
   bar.innerHTML=html;
   bar.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>selectCat(b.dataset.c));
   if($('btnConfirm'))$('btnConfirm').onclick=submitHuman;
-  if($('btnCancel'))$('btnCancel').onclick=()=>{ui.pending=null;render()};
+  if($('btnCancel'))$('btnCancel').onclick=()=>{ui.cat=null;ui.pending=null;ui.targets.clear();render()};
   if($('btnWait'))$('btnWait').onclick=()=>{ui.pending={type:'wait'};submitHuman()};
 }
 function renderLabels(){
@@ -634,8 +634,105 @@ function canExploreAt(p,pos){
   const t=G.tiles.get(key(pos));
   return !!t&&t.claimedBy===null&&!t.explorers.has(p.id);
 }
+let gk=null,bk=null;
+function goalInfo(p){
+  if(!gk||gk.gm!==G||gk.r!==G.round||gk.id!==p.id){
+    let gp=null,bv=0;
+    for(const [k,t] of G.tiles){
+      if(t.revealed&&t.claimedBy===null&&t.suit===p.suit&&!t.rank&&t.value>bv){bv=t.value;gp=k}
+    }
+    let f=null;
+    if(gp){
+      f=new Map();const [gr,gc]=gp.split(',').map(Number);
+      f.set(gp,0);let layer=[[gr,gc]];
+      while(layer.length){
+        const nx=[];
+        for(const [r,c] of layer){
+          const d0=f.get(r+','+c);
+          for(const q of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]){
+            const k=q[0]+','+q[1];
+            if(G.tiles.has(k)&&!f.has(k)){f.set(k,d0+1);nx.push(q)}
+          }
+        }
+        layer=nx;
+      }
+    }
+    gk={gm:G,r:G.round,id:p.id,f,gp,v:bv};
+  }
+  return gk;
+}
+function blockTarget(p){
+  let best=null,bs=Infinity;
+  for(const o of G.players){
+    if(o.id!==p.id&&o.score>p.score&&o.score<bs){bs=o.score;best=o}
+  }
+  return best;
+}
+function blockFields(p,opp){
+  if(!bk||bk.gm!==G||bk.r!==G.round||bk.id!==p.id||bk.oid!==opp.id){
+    let path=null;
+    if(!(opp.pos&&canExploreAt(opp,opp.pos))){
+      const d1=new Map();d1.set(key(opp.pos),0);
+      let layer=[opp.pos],target=null;
+      while(layer.length&&!target){
+        const nx=[];
+        for(const pos of layer){
+          const d0=d1.get(key(pos));
+          for(const q of neighbors(pos)){
+            const k=key(q);
+            if(d1.has(k))continue;
+            d1.set(k,d0+1);
+            if(canExploreAt(opp,q)){target=q;break}
+            nx.push(q);
+          }
+          if(target)break;
+        }
+        layer=nx;
+      }
+      if(target){
+        const d2=new Map();d2.set(key(target),0);
+        let lay2=[target];
+        while(lay2.length){
+          const nx=[];
+          for(const pos of lay2){
+            const d0=d2.get(key(pos));
+            for(const q of neighbors(pos)){
+              const k=key(q);
+              if(d2.has(k))continue;
+              d2.set(k,d0+1);nx.push(q);
+            }
+          }
+          lay2=nx;
+        }
+        const dt=d1.get(key(target));
+        path=new Set();
+        for(const [k,dv] of d1){
+          const other=d2.get(k);
+          if(other!==undefined&&dv+other===dt)path.add(k);
+        }
+      }
+    }
+    bk={gm:G,r:G.round,id:p.id,oid:opp.id,path};
+  }
+  return bk;
+}
 function scoreAction(p,a,lv){
-  if(a.type==='explore')return 12+expectTile(p,G.tiles.get(key(a.to)))*2;
+  if(a.type==='explore'){
+    let s=12+expectTile(p,G.tiles.get(key(a.to)))*2;
+    if(lv.deferW){
+      const gi=goalInfo(p);
+      if(gi.gp){
+        const gd=gi.f.get(key(p.pos));
+        if(gd>0){
+          const avg=(G.cfg.numMax+1)/2,charShare=(12-G.cfg.players)/G.tiles.size;
+          const hev=G.cfg.same*avg*.25+G.cfg.diff*avg*.75+G.cfg.same*12*charShare*.25;
+          const sur=gi.v-(gd+1)*hev;
+          if(sur>0)s-=lv.deferW*sur*2;
+        }
+      }
+    }
+    return s;
+  }
   const t=G.tiles.get(key(a.to));
   let s=0;
   if(t){
@@ -643,10 +740,34 @@ function scoreAction(p,a,lv){
       let open=0;
       for(const q of neighbors(a.to)){const t2=G.tiles.get(key(q));if(t2&&t2.claimedBy===null)open++}
       s+=open*1.3+1;
-      if(t.revealed)s+=expectTile(p,t);
+      if(t.revealed){
+        s+=expectTile(p,t);
+        if(t.suit===p.suit&&t.rank)s+=(lv.charW||0);
+      }
     }else s-=2.5;
   }
-  s-=distOpen(p,a.to)*lv.distW;
+  let d=lv.perfectDist&&canExploreAt(p,a.to)?0:distOpen(p,a.to);
+  if(lv.goalW||lv.deferW){
+    const gi=goalInfo(p);
+    if(gi.gp){
+      const gdT=gi.f.get(key(a.to));
+      if(gdT!==undefined&&gdT<d)d=gdT;
+      if(lv.deferW){
+        const gdp=gi.f.get(key(p.pos));
+        const avg=(G.cfg.numMax+1)/2,charShare=(12-G.cfg.players)/G.tiles.size;
+        const hev=G.cfg.same*avg*.25+G.cfg.diff*avg*.75+G.cfg.same*12*charShare*.25;
+        if(gdp!==undefined&&gi.v-(gdp+1)*hev>0&&gdT!==undefined)d=gdT;
+      }
+    }
+  }
+  s-=d*lv.distW;
+  if(lv.blockW){
+    const opp=blockTarget(p);
+    if(opp){
+      const bf=blockFields(p,opp);
+      if(bf.path&&bf.path.has(key(a.to)))s+=lv.blockW;
+    }
+  }
   if(a.type==='skill_move')s-=lv.chargeW;
   return s;
 }
