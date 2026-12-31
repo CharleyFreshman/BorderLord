@@ -1,0 +1,52 @@
+{
+  "game_name": {
+    "english": "Border Lord",
+    "chinese": "边境领主",
+    "tagline": "A Strategy Card Exploration Game"
+  },
+  "default": {
+    "rows": 8,
+    "cols": 8,
+    "numeric_max": 10,
+    "rounds": 30,
+    "player_count": 4,
+    "variant": "v2",
+    "same_suit_multiplier": 1,
+    "different_suit_multiplier": 0,
+    "ai_difficulty": "easy",
+    "resolution_mode": "step",
+    "seed": null
+  },
+  "variants": {
+    "v2": {"same_suit_multiplier": 1, "different_suit_multiplier": 0, "reveal_on_explore": true, "mismatch_land_remains": true},
+    "face_up": {"same_suit_multiplier": 1, "different_suit_multiplier": 0, "reveal_on_explore": false, "mismatch_land_remains": true},
+    "v4": {"same_suit_multiplier": 3, "different_suit_multiplier": 1, "reveal_on_explore": true, "mismatch_land_remains": true}
+  },
+  "characters": {
+    "role_card_selection": "Each player selects one J/Q/K card of their own suit as their pawn identity. That rank is removed from the land deck.",
+    "skill_charges": 2,
+    "rank_values": {"J": 0, "Q": 0, "K": 0},
+    "skills": {
+      "J": "Move two cells in a straight line; both cells must be land and unoccupied.",
+      "Q": "Move two cells with a 90-degree turn after the first cell; both cells must be land and unoccupied.",
+      "K": "Jump over a consecutive run of players, void cells, or claimed land (at least one cell), landing on the first unclaimed unoccupied land cell (revealed-but-unclaimed is landable); no jump when the path ahead is clear."
+    }
+  },
+  "card_art": {
+    "dir": "web/assets/cards",
+    "ext": ".png",
+    "back": "back",
+    "naming": "{suit}-{value}",
+    "example": ["back.png", "spades-1.png", "spades-J.png", "hearts-Q.png", "diamonds-K.png"],
+    "note": "Drop images with these names into web/assets/cards and the board switches from text faces to artwork automatically."
+  },
+  "shared_rules": {
+    "matching_land_claimed": true,
+    "per_player_attempt_once": true,
+    "simultaneous_submission": true,
+    "score_order_resolution": true,
+    "occupied_cells_block_movement": true,
+    "skill_move_costs_one_action": true,
+    "skill_cannot_explore_on_arrival": true
+  }
+}

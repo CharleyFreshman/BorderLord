@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Border Lord｜边境领主</title>
+<style>
+:root{--paper:#fdf8ec;--paper2:#f6ead2;--ink:#33261a;--ink2:#7b6650;--line:#e2cea6;--gold:#c08f1d;--gold2:#e8c76d;--spades:#33415f;--hearts:#ad3a34;--clubs:#2f6b45;--diamonds:#bd7a1a;--void:#e6d9bf}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif;background:radial-gradient(1200px 620px at 18% -10%,#fffdf5,#f7ecd6 58%,#eddfc0 100%) fixed}
+.hidden{display:none!important}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 22px;border-bottom:2px solid var(--line);background:linear-gradient(#fffdf6,#f7eeda)}
+h1{font-family:Georgia,"Palatino Linotype",serif;font-size:21px;margin:0;letter-spacing:.08em}
+h1 small{font-family:inherit;font-size:12px;letter-spacing:.2em;color:var(--gold);margin-left:8px;font-weight:400}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fffdf6;border-radius:999px;padding:4px 12px;font-size:12px;color:var(--ink2)}
+.chip b{color:var(--ink)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:16px;padding:16px 22px 28px;max-width:1420px;margin:0 auto;align-items:start}
+.panel{background:linear-gradient(#fffdf6,#f8efdb);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 22px #6b4d1a12;padding:14px}
+.title{font-family:Georgia,serif;font-weight:700;margin:0 0 10px;font-size:14px;letter-spacing:.14em;color:var(--ink2);text-transform:uppercase}
+.board-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.board-wrap{display:flex;justify-content:center}
+.board{display:grid;gap:6px;width:100%;max-width:820px;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+.cell{position:relative;aspect-ratio:1;border-radius:10px;background:var(--void);border:1px solid #cbb994;transition:transform .12s,box-shadow .12s}
+.cell.void{background:repeating-linear-gradient(45deg,#eadfc6,#eadfc6 7px,#e3d6b8 7px,#e3d6b8 14px);border-style:dashed;border-color:#d4c2a0}
+.cell.land{background:linear-gradient(160deg,#fdf9ee,#f1e5c9);box-shadow:0 2px 6px #6b4d1a10}
+.cell.can{cursor:pointer}
+.cell.can:hover{transform:translateY(-2px);box-shadow:0 6px 14px #6b4d1a26}
+.cell.can::after{content:"";position:absolute;inset:-2px;border-radius:11px;border:3px solid var(--gold);box-shadow:0 0 10px #e8c76d88;animation:pulse 1.15s ease-in-out infinite;pointer-events:none}
+.cell.picked::after{border-color:#2f6b45;box-shadow:0 0 12px #2f6b4588;animation:none}
+.cell.here{outline:3px dashed #8a7dc0;outline-offset:-3px}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+.card{position:absolute;inset:7%;border-radius:8px;background:#fffefa;border:1px solid #e7d8b7;box-shadow:0 2px 5px #6b4d1a14;display:grid;place-items:center;overflow:hidden}
+.card .val{font-family:Georgia,serif;font-weight:700;font-size:clamp(13px,2.1vw,26px);line-height:1;color:var(--sc,#33261a)}
+.card .corner{position:absolute;font-size:clamp(9px,1.25vw,14px);color:var(--sc)}
+.card .corner.tl{left:5%;top:1%}
+.card .corner.br{right:5%;bottom:0}
+.card.char{border:2px solid var(--gold2);background:linear-gradient(160deg,#fffdf0,#f8ecc8)}
+.card.hidden{background:repeating-linear-gradient(135deg,#a9855a,#a9855a 6px,#957247 6px,#957247 12px);border:2px solid var(--gold2)}
+.card.hidden .emblem{font-size:clamp(15px,2.1vw,27px);color:#fbeec8;text-shadow:0 1px 2px #00000055}
+.card .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card.flash{animation:pop .55s ease-out}
+@keyframes pop{0%{transform:scale(.75) rotate(-6deg);filter:brightness(1.5)}100%{transform:none}}
+.flag{position:absolute;right:3px;top:3px;width:clamp(9px,1.3vw,15px);height:clamp(9px,1.3vw,15px);border-radius:50% 50% 50% 0;background:var(--own);border:1px solid #fff;box-shadow:0 1px 3px #0003}
+.pawns{position:absolute;left:0;right:0;bottom:3%;display:flex;justify-content:center;gap:2px}
+.pawn{width:clamp(17px,2.3vw,27px);height:clamp(17px,2.3vw,27px);border-radius:50%;background:var(--c);color:#fff;border:2px solid #fff;box-shadow:0 2px 6px #00000040;display:grid;place-items:center;font:700 clamp(11px,1.5vw,18px)/1 Georgia,serif}
+.pawn.me{box-shadow:0 0 0 2px var(--gold),0 2px 6px #00000040}
+.pawn.turn{animation:hop .5s ease}
+@keyframes hop{50%{transform:translateY(-6px) scale(1.12)}}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(#fffdf6,#f6ecd6)}
+.hint{font-size:13px;color:var(--ink2)}
+.hint b{color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid #dcc69b;background:linear-gradient(#fffdf7,#f3e6c9);color:var(--ink);padding:8px 14px;font-weight:600;transition:.15s}
+button:hover:not(:disabled){border-color:var(--gold);box-shadow:0 3px 10px #c08f1d30;transform:translateY(-1px)}
+button.active{background:linear-gradient(#dfb542,#c08f1d);color:#fff;border-color:#a87b16}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:linear-gradient(#d8a838,#b8841a);color:#fff;border-color:#9c7013}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12px;color:var(--ink2)}
+.legend span{display:flex;align-items:center;gap:5px}
+.players{display:flex;flex-direction:column;gap:8px}
+.pl{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:11px;border:1px solid var(--line);background:#fffdf7}
+.pl.you{border-color:var(--gold);box-shadow:0 0 0 2px #e8c76d55}
+.pl.turn{background:#fdf3d8}
+.pl .suit{width:36px;height:36px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:19px;flex:none;border:2px solid #fff;box-shadow:0 2px 6px #00000033}
+.pl .pname{font-weight:700;font-size:13px}
+.pl .lv{font-size:10px;color:var(--ink2);border:1px solid var(--line);border-radius:6px;padding:0 4px;margin-left:4px}
+.pl .psub{font-size:11px;color:var(--ink2)}
+.pl .pscore{margin-left:auto;font-family:Georgia,serif;font-size:20px;font-weight:700;color:var(--gold)}
+.log{max-height:300px;overflow:auto;font-size:12px;color:var(--ink2);display:flex;flex-direction:column;gap:4px}
+.log div{padding:3px 0;border-bottom:1px dotted #e2cea6}
+.rules{font-size:12px;color:var(--ink2);margin:0;padding-left:16px}
+.rules li{margin:3px 0}
+.overlay{position:fixed;inset:0;z-index:20;overflow:auto;padding:34px 20px;background:radial-gradient(1100px 640px at 50% -10%,#fffdf6,#f2e4c8 62%,#e7d4ae 100%)}
+.start{max-width:1060px;margin:0 auto}
+.hero{text-align:center;margin-bottom:22px}
+.hero h2{font-family:Georgia,serif;font-size:34px;letter-spacing:.16em;margin:0 0 6px}
+.hero .tag{font-size:12px;letter-spacing:.34em;color:var(--gold)}
+.hero p{color:var(--ink2);font-size:13px;margin:10px auto 0;max-width:640px}
+.cols{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:start}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2)}
+.field b{color:var(--ink);font-size:13px}
+input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69f;border-radius:9px;background:#fffdf7;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.start-actions{display:flex;justify-content:center;gap:12px;margin-top:22px}
+.start-actions button{font-size:16px;padding:11px 34px}
+.role-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:860px;margin:20px auto 0}
+.role-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:14px;border:2px solid var(--line);background:linear-gradient(#fffdf7,#f6ead1)}
+.rc-mark{position:absolute;right:-8px;bottom:-18px;font-size:80px;line-height:1;color:var(--sc);opacity:.14;pointer-events:none}
+.role-card:hover{border-color:var(--gold);box-shadow:0 8px 18px #c08f1d33;transform:translateY(-3px)}
+.role-card .rc-suit{font-size:13px;color:var(--sc);font-weight:700}
+.role-card .rc-rank{font-family:Georgia,serif;font-size:32px;font-weight:700;color:var(--sc);line-height:1}
+.role-card .rc-sub{font-size:11px;color:var(--ink2);text-align:center}
+.role-card .rc-score{font-size:11px;color:var(--gold)}
+.end-list{max-width:520px;margin:18px auto 0;display:flex;flex-direction:column;gap:8px}
+.end-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#fffdf7}
+.end-row .pos{font-family:Georgia,serif;font-size:20px;color:var(--gold);width:26px}
+.end-row .sc{margin-left:auto;font-family:Georgia,serif;font-size:20px;font-weight:700}
+@media(max-width:960px){.stage{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+  header{padding:10px 12px 6px}h1{font-size:17px}
+  .stage{padding:10px 10px 20px;gap:10px}
+  .panel{padding:10px;border-radius:12px}
+  .overlay{padding:18px 10px}
+  .hero h2{font-size:24px}.hero p{font-size:12px}
+  .role-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .grid3{grid-template-columns:1fr 1fr}
+  .board{gap:4px}.cell{border-radius:8px}
+  .start-actions button{width:100%}
+  .actions{padding:8px 10px}
+}
+</style></head><body>
+
+<header>
+  <h1>Border Lord<small>边境领主</small></h1>
+  <div class="chips">
+    <span class="chip" id="chipMode">—</span>
+    <span class="chip" id="chipRound">尚未开始</span>
+  </div>
+</header>
+
+<div class="stage">
+  <main class="panel">
+    <div class="board-head"><div class="title" style="margin:0">边境领地</div><div class="hint" id="roundLabel">等待开局</div></div>
+    <div class="board-wrap"><div id="board" class="board"></div></div>
+    <div class="actions" id="actionBar"><div class="hint">在开始界面配置并开局。</div></div>
+    <div class="legend">
+      <span style="color:var(--spades)">♠ 黑桃</span><span style="color:var(--hearts)">♥ 红桃</span><span style="color:var(--clubs)">♣ 梅花</span><span style="color:var(--diamonds)">♦ 方块</span>
+      <span>右上花色旗 = 已占领</span><span>褐色花背 = 未翻开</span><span>紫色虚框 = 你的位置</span>
+    </div>
+  </main>
+  <aside style="display:flex;flex-direction:column;gap:14px">
+    <section class="panel"><h2 class="title">领主状态</h2><div id="players" class="players"><div class="hint">开局后显示</div></div></section>
+    <section class="panel"><h2 class="title">行动记录</h2><div id="log" class="log"><div>等待开局。</div></div></section>
+    <section class="panel"><h2 class="title">技能</h2>
+      <ul class="rules">
+        <li><b>J 直线冲刺</b>：同方向前进两格，路径不可有角色。</li>
+        <li><b>Q 直角转向</b>：第一格后必须转 90°，再走一格。</li>
+        <li><b>K 跳跃</b>：跳过前方连续的玩家、空格或已占领土地，落在其后第一块未占领且无人的土地（已翻开未占领也可落）；前方无物可跳则不能跳。</li>
+        <li>技能移动占一次行动，抵达后需下一轮开荒。</li>
+      </ul>
+    </section>
+  </aside>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="start">
+    <div class="hero">
+      <div class="tag">A STRATEGY CARD EXPLORATION GAME</div>
+      <h2>BORDER LORD</h2>
+      <p>四色领主分疆而治。边境的土地牌背面朝上，只有亲自开荒才会翻开。<br>踩到与自己同花色的土地即可占领计分；J / Q / K 三种人物赐予移动技能。</p>
+    </div>
+    <div class="cols">
+      <section class="panel">
+        <h2 class="title">玩法说明</h2>
+        <ul class="rules">
+          <li><b>目标</b>：回合上限时积分最高者获胜。数字土地按点数×倍率计分，人物牌当前计 0 分、价值在技能次数。</li>
+          <li><b>每轮</b>：所有领主同时秘密提交一个行动 —— 开荒、移动或技能移动，然后统一结算。</li>
+          <li><b>开荒</b>：翻开脚下土地。同花色按同花倍率得分并占领；异花色按异花倍率得分，土地保留。</li>
+          <li><b>占领</b>：已被占领的土地他人无法再得分；开荒到自己花色的人物牌，额外获得技能次数。</li>
+          <li><b>结算顺序</b>：按本轮开始时的积分从低到高结算，同分随机 —— 落后的人先动。</li>
+          <li><b>技能</b>：开局的角色牌自带技能次数，只在使用成功时扣除。</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2 class="title">对局设置</h2>
+        <div class="grid2">
+          <label class="field"><b>玩家人数</b><select id="sPlayers"><option value="2">2 人</option><option value="3">3 人</option><option value="4" selected>4 人</option></select></label>
+          <label class="field"><b>人机难度</b><select id="sLevel"><option value="easy" selected>简单</option><option value="normal">普通</option><option value="hard">困难</option></select></label>
+          <label class="field"><b>规则版本</b><select id="sVariant"><option value="v2" selected>V2 · 暗牌</option><option value="face_up">V1 · 明牌</option><option value="v4">V4 · 收益加倍</option></select></label>
+        </div>
+        <div class="grid3" style="margin-top:10px">
+          <label class="field"><b>行数</b><input id="sRows" type="number" min="4" max="12" value="8"></label>
+          <label class="field"><b>列数</b><input id="sCols" type="number" min="4" max="12" value="8"></label>
+          <label class="field"><b>回合上限</b><input id="sRounds" type="number" min="1" max="100" value="30"></label>
+        </div>
+        <div class="grid3" style="margin-top:10px">
+          <label class="field"><b>数字上限</b><input id="sNumMax" type="number" min="1" max="10" value="10"></label>
+          <label class="field"><b>同花倍率</b><input id="sSame" type="number" min="0" max="10" value="1"></label>
+          <label class="field"><b>异花倍率</b><input id="sDiff" type="number" min="0" max="10" value="0"></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <label class="field"><b>技能次数</b><input id="sCharges" type="number" min="0" max="10" value="2"></label>
+          <label class="field"><b>随机种子</b><input id="sSeed" type="text" placeholder="留空为随机"></label>
+        </div>
+        <p class="hint" id="deckHint" style="margin:12px 0 0"></p>
+      </section>
+    </div>
+    <div class="start-actions"><button class="primary" id="btnStart">开始游戏</button></div>
+    <p class="hint" style="text-align:center;margin-top:16px">你只选择自己的角色牌与出生地，其余领主由系统随机分配。</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="roleScreen">
+  <div class="start">
+    <div class="hero"><div class="tag">CHOOSE YOUR SIGIL</div><h2>选择角色牌</h2><p id="roleInfo"></p></div>
+    <div class="role-grid" id="roleGrid"></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <div class="start">
+    <div class="hero"><div class="tag">THE ESTATES ARE SETTLED</div><h2>对局结束</h2><p id="endTitle"></p></div>
+    <div class="end-list" id="endList"></div>
+    <div class="start-actions"><button id="btnReview">返回棋盘复盘</button><button class="primary" id="btnAgain">再来一局</button></div>
+  </div>
+</div>
+
+<script>
+const SUITS=['spades','hearts','clubs','diamonds'];
+const SYM={spades:'♠',hearts:'♥',clubs:'♣',diamonds:'♦'};
+const SNAME={spades:'黑桃',hearts:'红桃',clubs:'梅花',diamonds:'方块'};
+const RANKS=['J','Q','K'];
+const RVAL={J:0,Q:0,K:0};
+const SKILLDESC={J:'直线冲刺两格',Q:'转角移动两格',K:'跳过障碍落无主地'};
+const LEVELS={
+  easy:{name:'简单',greedy:.50,noise:9,distW:.6,chargeW:5},
+  normal:{name:'普通',greedy:.75,noise:3,distW:1.4,chargeW:2.5},
+  hard:{name:'困难',greedy:1,noise:.8,distW:2.2,chargeW:1}
+};
+/* 卡面图片接口：把图片放到 web/assets/cards/ 下即自动启用。
+   back.png、spades-1..N.png、spades-J.png / hearts-Q.png 等；缺失的文件自动回退到文字牌面。 */
+const ART={on:false,base:'assets/cards/',ext:'.png'};
+const $=id=>document.getElementById(id);
+const key=p=>p[0]+','+p[1];
+let RND=Math.random,G=null;
+const ui={cat:null,pending:null,targets:new Map(),turn:-1,flash:null};
+
+const ri=n=>Math.floor(RND()*n);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function mulberry32(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashSeed(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+
+(function probeArt(){
+  const im=new Image();
+  im.onload=()=>{ART.on=true;if(G)render()};
+  im.src=ART.base+'back'+ART.ext;
+})();
+
+/* ---------- 设置 ---------- */
+function readCfg(){
+  return{
+    players:+$('sPlayers').value,level:$('sLevel').value,
+    variant:$('sVariant').value,rows:+$('sRows').value,cols:+$('sCols').value,
+    numMax:+$('sNumMax').value,rounds:+$('sRounds').value,
+    same:+$('sSame').value,diff:+$('sDiff').value,charges:+$('sCharges').value,seed:$('sSeed').value.trim()
+  };
+}
+function deckSize(c){return 4*c.numMax+(12-c.players)}
+function updateHint(){
+  const c=readCfg(),n=deckSize(c),cells=c.rows*c.cols;
+  $('deckHint').textContent=`土地 ${n} 张（数字 ${4*c.numMax} + 人物 ${12-c.players}），地图 ${cells} 格${n>cells?' —— 放不下！':''}`;
+  $('deckHint').style.color=n>cells?'#ad3a34':'';
+}
+['sPlayers','sRows','sCols','sNumMax'].forEach(id=>$(id).oninput=updateHint);
+$('sVariant').onchange=()=>{const v=$('sVariant').value;const m=v==='v4'?[3,1]:[1,0];$('sSame').value=m[0];$('sDiff').value=m[1]};
+$('btnStart').onclick=startGame;
+function backToStart(){$('endScreen').classList.add('hidden');$('startScreen').classList.remove('hidden');G=null}
+$('btnAgain').onclick=backToStart;
+$('btnReview').onclick=()=>$('endScreen').classList.add('hidden');
+updateHint();
+
+function startGame(){
+  const c=readCfg(),need=deckSize(c);
+  if(c.rows*c.cols<need)return alert(`地图太小：需要至少 ${need} 格`);
+  if(c.numMax<1||c.numMax>10)return alert('数字上限需在 1~10');
+  if(c.rounds<1)return alert('回合上限需大于 0');
+  if(c.same<0||c.diff<0||c.charges<0)return alert('倍率与技能次数不能为负');
+  RND=c.seed?mulberry32(hashSeed(c.seed)):Math.random;
+  G={cfg:c,players:[],tiles:new Map(),round:0,phase:'role',submitted:{},order:[],log:[]};
+  for(let i=0;i<c.players;i++)G.players.push({id:i,suit:null,role:null,pos:null,score:0,charges:{J:0,Q:0,K:0},ai:i>0,name:i?'':'你'});
+  ui.cat=null;ui.pending=null;ui.targets.clear();ui.turn=-1;
+  $('startScreen').classList.add('hidden');
+  showRole();
+}
+function showRole(suit){
+  const box=$('roleGrid');box.innerHTML='';
+  if(!suit){
+    $('roleInfo').textContent=`先选花色，再选角色 · 其余 ${G.cfg.players-1} 位为「${LEVELS[G.cfg.level].name}」人机，花色与角色随机`;
+    for(const s of SUITS){
+      const b=document.createElement('button');
+      b.className='role-card';b.style.setProperty('--sc',`var(--${s})`);b.style.borderColor=`var(--${s})`;
+      b.innerHTML=`<span class="rc-rank" style="font-size:54px">${SYM[s]}</span><span class="rc-suit">${SNAME[s]}</span>`;
+      b.onclick=()=>showRole(s);
+      box.append(b);
+    }
+  }else{
+    $('roleInfo').textContent=`${SYM[suit]} ${SNAME[suit]} — 选择你的角色牌`;
+    for(const r of RANKS){
+      const b=document.createElement('button');
+      b.className='role-card';b.style.setProperty('--sc',`var(--${suit})`);b.style.borderColor=`var(--${suit})`;
+      b.innerHTML=`<span class="rc-mark">${SYM[suit]}</span><span class="rc-suit">${SYM[suit]} ${SNAME[suit]}</span><span class="rc-rank">${r}</span><span class="rc-sub">${SKILLDESC[r]}<br>技能 ${G.cfg.charges} 次</span>`;
+      b.onclick=()=>pickRole(suit,r);
+      box.append(b);
+    }
+    const back=document.createElement('button');
+    back.className='role-card';
+    back.innerHTML=`<span class="rc-rank" style="font-size:26px">←</span><span class="rc-sub">重选花色</span>`;
+    back.onclick=()=>showRole();
+    box.append(back);
+  }
+  $('roleScreen').classList.remove('hidden');
+}
+function pickRole(suit,rank){
+  $('roleScreen').classList.add('hidden');
+  const me=G.players[0];
+  me.suit=suit;me.role=rank;me.charges[rank]+=G.cfg.charges;
+  const rest=shuffle(SUITS.filter(s=>s!==suit));
+  for(let i=1;i<G.players.length;i++){
+    const p=G.players[i];
+    p.suit=rest[i-1];p.role=RANKS[ri(3)];p.charges[p.role]+=G.cfg.charges;
+    p.name=`${LEVELS[G.cfg.level].name}人机${i}`;
+  }
+  buildMap();
+  const free=shuffle([...G.tiles.keys()]);
+  for(let i=1,k=0;i<G.players.length;i++)G.players[i].pos=free[k++].split(',').map(Number);
+  G.phase='spawn';
+  pushLog(`牌局开启：${G.cfg.players} 人 · 「${LEVELS[G.cfg.level].name}」人机 · ${G.cfg.rows}×${G.cfg.cols} 地图。`);
+  render();
+}
+function genCells(rows,cols,count){
+  const cells=[],seen=new Set(),s=[ri(rows),ri(cols)];
+  cells.push(s);seen.add(key(s));
+  while(cells.length<count){
+    const f=new Map();
+    for(const [r,c] of cells)for(const q of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]])
+      if(q[0]>=0&&q[0]<rows&&q[1]>=0&&q[1]<cols&&!seen.has(key(q)))f.set(key(q),q);
+    const a=[...f.values()];
+    if(!a.length)throw Error('无法生成连通地图');
+    const p=a[ri(a.length)];cells.push(p);seen.add(key(p));
+  }
+  return cells;
+}
+function buildMap(){
+  const c=G.cfg,cells=genCells(c.rows,c.cols,deckSize(c));
+  let deck=[];
+  for(const s of SUITS)for(let v=1;v<=c.numMax;v++)deck.push({suit:s,value:v,rank:null});
+  const roleBySuit={};
+  for(const p of G.players)roleBySuit[p.suit]=p.role;
+  const chars=[];
+  for(const s of SUITS)for(const r of RANKS)if(roleBySuit[s]!==r)chars.push({suit:s,value:RVAL[r],rank:r});
+  shuffle(deck);shuffle(chars);
+  deck=shuffle(deck.concat(chars));
+  G.tiles=new Map();
+  cells.forEach((p,i)=>{
+    const card=deck[i];
+    G.tiles.set(key(p),{pos:p,suit:card.suit,value:card.value,rank:card.rank,revealed:c.variant==='face_up',claimedBy:null,explorers:new Set()});
+  });
+}
+
+/* ---------- 工具 ---------- */
+function neighbors(pos){
+  const [r,c]=pos;
+  return [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(q=>G.tiles.has(key(q)));
+}
+function occupiedBy(pos,except){
+  return G.players.find(p=>p.id!==except&&p.pos&&key(p.pos)===key(pos));
+}
+function skillPaths(start,rank,dir){
+  const [dr,dc]=dir,first=[start[0]+dr,start[1]+dc];
+  if(rank==='K'){
+    let r=start[0]+dr,c=start[1]+dc;
+    const run=[];
+    while(r>=0&&r<G.cfg.rows&&c>=0&&c<G.cfg.cols){
+      const pos=[r,c],t=G.tiles.get(key(pos));
+      if(t&&t.claimedBy===null&&!occupiedBy(pos))return run.length?[[...run,pos]]:[];
+      run.push(pos);r+=dr;c+=dc;
+    }
+    return[];
+  }
+  if(!G.tiles.has(key(first))||occupiedBy(first))return[];
+  if(rank==='J'){
+    const end=[first[0]+dr,first[1]+dc];
+    return G.tiles.has(key(end))&&!occupiedBy(end)?[[first,end]]:[];
+  }
+  const out=[];
+  for(const [tr,tc] of [[-dc,dr],[dc,-dr]]){
+    const end=[first[0]+tr,first[1]+tc];
+    if(G.tiles.has(key(end))&&!occupiedBy(end))out.push([first,end]);
+  }
+  return out;
+}
+function skillActions(p,rank){
+  const out=[];
+  for(const dir of [[-1,0],[1,0],[0,-1],[0,1]])
+    for(const path of skillPaths(p.pos,rank,dir))out.push({type:'skill_move',skill:rank,direction:dir,path,to:path[path.length-1]});
+  return out;
+}
+function canExplore(p){
+  const t=G.tiles.get(key(p.pos));
+  return !!t&&t.claimedBy===null&&!t.explorers.has(p.id);
+}
+function actText(a){
+  if(!a||a.type==='wait')return '待机';
+  if(a.type==='explore')return '开荒当前土地';
+  const to=a.to;
+  if(a.type==='move')return `移动至第 ${to[0]+1} 行第 ${to[1]+1} 列`;
+  return `${a.skill} 技能移动至第 ${to[0]+1} 行第 ${to[1]+1} 列`;
+}
+function pushLog(...lines){G.log.unshift(...lines);if(G.log.length>120)G.log.length=120}
+
+/* ---------- 渲染 ---------- */
+function faceHTML(t,flash){
+  const src=ART.base+(t.revealed?`${t.suit}-${t.rank||t.value}`:'back')+ART.ext;
+  const art=ART.on?`<img class="art" src="${src}" alt="" onerror="this.remove()">`:'';
+  if(!t.revealed)return `<div class="card hidden ${flash?'flash':''}"><span class="emblem">✦</span>${art}</div>`;
+  return `<div class="card ${t.rank?'char':''} ${flash?'flash':''}" style="--sc:var(--${t.suit})">${art}<span class="corner tl">${SYM[t.suit]}</span><span class="val">${t.rank||t.value}</span><span class="corner br">${SYM[t.suit]}</span></div>`;
+}
+function render(){if(!G)return;renderBoard();renderPlayers();renderBar();renderLabels();renderLog()}
+function renderBoard(){
+  const b=$('board'),cfg=G.cfg;
+  b.style.setProperty('--cols',cfg.cols);
+  b.innerHTML='';
+  const frag=document.createDocumentFragment();
+  for(let r=0;r<cfg.rows;r++)for(let c=0;c<cfg.cols;c++){
+    const pos=[r,c],k=key(pos),t=G.tiles.get(k),el=document.createElement('div');
+    el.className='cell'+(t?' land':' void');
+    if(t){
+      const flash=ui.flash===k;
+      el.insertAdjacentHTML('beforeend',faceHTML(t,flash));
+      if(t.claimedBy!==null){
+        const f=document.createElement('span');
+        f.className='flag';f.style.setProperty('--own',`var(--${G.players[t.claimedBy].suit})`);
+        el.append(f);
+      }
+      const here=G.players.filter(p=>p.pos&&key(p.pos)===k);
+      if(here.some(p=>p.id===0))el.classList.add('here');
+      if(here.length){
+        const box=document.createElement('div');box.className='pawns';
+        for(const p of here){
+          const pn=document.createElement('span');
+          pn.className='pawn'+(p.ai?'':' me')+(ui.turn===p.id?' turn':'');
+          pn.style.setProperty('--c',`var(--${p.suit})`);
+          pn.textContent=SYM[p.suit];pn.title=`${p.name} · ${p.role}${SYM[p.suit]}`;
+          box.append(pn);
+        }
+        el.append(box);
+      }
+      if(ui.targets.has(k)&&G.phase!=='spawn'){
+        el.classList.add('can');
+        if(ui.pending&&key(ui.pending.to)===k)el.classList.add('picked');
+        el.onclick=()=>pickTarget(pos);
+      }
+      if(G.phase==='spawn'&&!occupiedBy(pos)){
+        el.classList.add('can');
+        el.onclick=()=>chooseSpawn(pos);
+      }
+    }
+    frag.append(el);
+  }
+  b.append(frag);
+}
+function suitTag(p){return p.suit?`${SYM[p.suit]} ${SNAME[p.suit]}`:'—'}
+function renderPlayers(){
+  $('players').innerHTML=G.players.map(p=>{
+    const skill=`J${p.charges.J} Q${p.charges.Q} K${p.charges.K}`;
+    const pos=p.pos?`第 ${p.pos[0]+1} 行 ${p.pos[1]+1} 列`:'未出生';
+    return `<div class="pl ${p.id===0?'you':''} ${ui.turn===p.id?'turn':''}" style="--c:var(--${p.suit||'spades'})">
+      <span class="suit">${p.suit?SYM[p.suit]:'?'}</span>
+      <div><div class="pname">${p.name}${p.ai?`<span class="lv">${LEVELS[G.cfg.level].name}</span>`:''}</div>
+      <div class="psub">${p.role||'未选角色'} · ${pos} · 技能 ${skill}</div></div>
+      <div class="pscore">${p.score}</div></div>`;
+  }).join('');
+}
+function renderBar(){
+  const bar=$('actionBar');
+  if(G.phase==='spawn'){
+    bar.innerHTML='<div class="hint">在地图上点击一块土地作为出生地，其他人机已随机落位。</div>';
+    return;
+  }
+  if(G.phase==='end'){
+    bar.innerHTML='<span class="hint">对局结束，可先复盘棋盘</span><button id="btnRank">查看排名</button><button class="primary" id="btnNew">再来一局</button>';
+    $('btnRank').onclick=showEnd;
+    $('btnNew').onclick=backToStart;
+    return;
+  }
+  const me=G.players[0];
+  const on=c=>ui.cat===c?' active':'';
+  let html='<span class="hint">本轮行动</span>';
+  html+=`<button data-c="move" class="${on('move')}">移动</button>`;
+  html+=`<button data-c="explore" class="${on('explore')}" ${canExplore(me)?'':'disabled'}>开荒</button>`;
+  for(const r of RANKS){
+    const left=me.charges[r],valid=left>0&&skillActions(me,r).length>0;
+    html+=`<button data-c="s${r}" class="${on('s'+r)}" ${valid?'':'disabled'}>${r} 技能 · ${left}</button>`;
+  }
+  if(ui.pending)html+=`<span class="hint">已选：<b>${actText(ui.pending)}</b></span><button class="primary" id="btnConfirm">确认提交</button><button id="btnCancel">取消</button>`;
+  else html+='<span class="hint">选择类别后在地图上点目标格（有人的格子不可进入）；开荒直接点按钮提交</span>';
+  const canMove=neighbors(me.pos).some(q=>!occupiedBy(q));
+  const anySkill=RANKS.some(r=>me.charges[r]>0&&skillActions(me,r).length>0);
+  if(!canMove&&!canExplore(me)&&!anySkill)html+='<button id="btnWait">待机</button>';
+  bar.innerHTML=html;
+  bar.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>selectCat(b.dataset.c));
+  if($('btnConfirm'))$('btnConfirm').onclick=submitHuman;
+  if($('btnCancel'))$('btnCancel').onclick=()=>{ui.pending=null;render()};
+  if($('btnWait'))$('btnWait').onclick=()=>{ui.pending={type:'wait'};submitHuman()};
+}
+function renderLabels(){
+  const c=G.cfg;
+  $('chipMode').innerHTML=`<b>${c.players}</b> 人 · ${LEVELS[c.level].name}`;
+  $('chipRound').textContent=G.phase==='spawn'?'选择出生地':G.phase==='end'?'对局结束':`第 ${Math.min(G.round+1,c.rounds)}/${c.rounds} 轮`;
+  $('roundLabel').textContent=G.phase==='spawn'?'选择出生地':G.phase==='end'?'对局结束':`第 ${Math.min(G.round+1,c.rounds)}/${c.rounds} 轮 · 行动提交`;
+}
+function renderLog(){$('log').innerHTML=G.log.map(x=>`<div>${x}</div>`).join('')}
+
+/* ---------- 交互 ---------- */
+function selectCat(cat){
+  ui.cat=cat;ui.pending=null;ui.targets.clear();
+  const me=G.players[0];
+  if(cat==='explore'){
+    if(canExplore(me)){ui.pending={type:'explore',to:me.pos};ui.targets.set(key(me.pos),ui.pending)}
+  }else if(cat==='move'){
+    for(const q of neighbors(me.pos))if(!occupiedBy(q))ui.targets.set(key(q),{type:'move',to:q});
+  }else{
+    const rank=cat.slice(1);
+    if(me.charges[rank]>0)for(const a of skillActions(me,rank))ui.targets.set(key(a.to),a);
+  }
+  render();
+}
+function pickTarget(pos){
+  const a=ui.targets.get(key(pos));
+  if(!a)return;
+  ui.pending=a;
+  render();
+}
+function chooseSpawn(pos){
+  if(occupiedBy(pos))return;
+  G.players[0].pos=pos;
+  G.phase='plan';G.round=0;
+  pushLog(`你落在第 ${pos[0]+1} 行第 ${pos[1]+1} 列。`);
+  render();
+}
+function submitHuman(){
+  if(!ui.pending)return;
+  const a=ui.pending;
+  G.submitted[0]=a;
+  pushLog(`第 ${G.round+1} 轮：你提交「${actText(a)}」。`);
+  for(const p of G.players)if(p.ai)G.submitted[p.id]=aiAction(p);
+  ui.cat=null;ui.pending=null;ui.targets.clear();
+  startResolve();
+}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&G&&G.phase==='plan'&&ui.pending)submitHuman()});
+
+/* ---------- 结算 ---------- */
+function startResolve(){
+  const base=G.players.map(p=>p.score);
+  G.order=shuffle(G.players.map(p=>p.id)).sort((a,b)=>base[a]-base[b]);
+  const lines=[`—— 第 ${G.round+1} 轮结算（顺序 ${G.order.map(i=>G.players[i].name).join(' → ')}）——`];
+  for(const id of G.order)lines.push(...resolveOne(id));
+  pushLog(...lines);
+  endRound();
+}
+function resolveOne(id){
+  const p=G.players[id],a=G.submitted[id];
+  ui.turn=id;
+  if(!a||a.type==='wait')return[`${p.name} 待机。`];
+  if(a.type==='move'){
+    p.pos=a.to;
+    return[`${p.name} 移动至第 ${a.to[0]+1} 行第 ${a.to[1]+1} 列。`];
+  }
+  if(a.type==='skill_move'){
+    p.charges[a.skill]--;
+    p.pos=a.path[a.path.length-1];ui.flash=key(p.pos);
+    setTimeout(()=>{ui.flash=null;if(G)renderBoard()},620);
+    return[`${p.name} 使用 ${a.skill} 技能移动至第 ${p.pos[0]+1} 行第 ${p.pos[1]+1} 列，剩余 ${p.charges[a.skill]} 次。`];
+  }
+  if(a.type==='explore'){
+    const t=G.tiles.get(key(p.pos));
+    if(!t||t.claimedBy!==null||t.explorers.has(id))return[`${p.name} 开荒失败。`];
+    t.explorers.add(id);
+    if(G.cfg.variant!=='face_up')t.revealed=true;
+    ui.flash=key(p.pos);
+    setTimeout(()=>{ui.flash=null;if(G)renderBoard()},620);
+    const match=t.suit===p.suit,mult=match?G.cfg.same:G.cfg.diff,pts=(t.rank?RVAL[t.rank]:t.value)*mult;
+    p.score+=pts;
+    const face=`${t.rank||t.value}${SYM[t.suit]}`;
+    if(!match)return[`${p.name} 翻开 ${face}，异花色，得 ${pts} 分。`];
+    t.claimedBy=id;
+    if(t.rank){
+      p.charges[t.rank]+=G.cfg.charges;
+      return[`${p.name} 翻开 ${face}，同花人物牌 ${pts} 分并占领，获得 ${G.cfg.charges} 次 ${t.rank} 技能。`];
+    }
+    return[`${p.name} 翻开 ${face}，同花色 ${pts} 分并占领。`];
+  }
+  return[`${p.name} 行动无效。`];
+}
+function endRound(){
+  G.submitted={};ui.turn=-1;ui.cat=null;ui.pending=null;ui.targets.clear();
+  G.round++;
+  if(G.round>=G.cfg.rounds){G.phase='end';render();return}
+  G.phase='plan';
+  render();
+}
+function showEnd(){
+  const rank=[...G.players].sort((a,b)=>b.score-a.score);
+  $('endTitle').textContent=`胜者：${rank[0].name} · ${rank[0].score} 分`;
+  $('endList').innerHTML=rank.map((p,i)=>`<div class="end-row" style="--c:var(--${p.suit})">
+    <span class="pos">${i+1}</span><span class="suit" style="width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center">${SYM[p.suit]}</span>
+    <span>${p.name} · ${p.role}</span><span class="sc">${p.score}</span></div>`).join('');
+  $('endScreen').classList.remove('hidden');
+}
+
+/* ---------- 贪婪人机 ---------- */
+function legalActions(p){
+  const out=[];
+  if(canExplore(p))out.push({type:'explore',to:p.pos});
+  for(const q of neighbors(p.pos))if(!occupiedBy(q))out.push({type:'move',to:q});
+  for(const r of RANKS)if(p.charges[r]>0)for(const a of skillActions(p,r))out.push(a);
+  return out;
+}
+function expectTile(p,t){
+  if(t.revealed){
+    const v=t.rank?RVAL[t.rank]:t.value;
+    return v*(t.suit===p.suit?G.cfg.same:G.cfg.diff);
+  }
+  const avg=(G.cfg.numMax+1)/2,charShare=(12-G.cfg.players)/G.tiles.size;
+  return G.cfg.same*avg*.25+G.cfg.diff*avg*.75+G.cfg.same*12*charShare*.25;
+}
+function distOpen(p,start){
+  const seen=new Set([key(start)]);
+  let layer=[[start,0]];
+  while(layer.length){
+    const next=[];
+    for(const [pos,d] of layer){
+      if(d>0&&canExploreAt(p,pos))return d;
+      for(const q of neighbors(pos)){
+        if(seen.has(key(q)))continue;
+        seen.add(key(q));next.push([q,d+1]);
+      }
+    }
+    layer=next;
+  }
+  return 99;
+}
+function canExploreAt(p,pos){
+  const t=G.tiles.get(key(pos));
+  return !!t&&t.claimedBy===null&&!t.explorers.has(p.id);
+}
+function scoreAction(p,a,lv){
+  if(a.type==='explore')return 12+expectTile(p,G.tiles.get(key(a.to)))*2;
+  const t=G.tiles.get(key(a.to));
+  let s=0;
+  if(t){
+    if(t.claimedBy===null){
+      let open=0;
+      for(const q of neighbors(a.to)){const t2=G.tiles.get(key(q));if(t2&&t2.claimedBy===null)open++}
+      s+=open*1.3+1;
+      if(t.revealed)s+=expectTile(p,t);
+    }else s-=2.5;
+  }
+  s-=distOpen(p,a.to)*lv.distW;
+  if(a.type==='skill_move')s-=lv.chargeW;
+  return s;
+}
+function aiAction(p){
+  const acts=legalActions(p);
+  if(!acts.length)return{type:'wait'};
+  const lv=LEVELS[G.cfg.level];
+  if(RND()>lv.greedy)return acts[ri(acts.length)];
+  let best=acts[0],bs=-1e9;
+  for(const a of acts){
+    const s=scoreAction(p,a,lv)+(RND()-.5)*2*lv.noise;
+    if(s>bs){bs=s;best=a}
+  }
+  return best;
+}
+</script>
+</body></html>
