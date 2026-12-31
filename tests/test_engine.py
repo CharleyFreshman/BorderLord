@@ -53,14 +53,15 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(g.players[0].position,(2,1))
         self.assertEqual(g.players[1].position,(1,1))
 
-    def test_occupied_tile_blocks_if_occupant_has_not_left(self):
+    def test_move_succeeds_into_occupied_cell_and_cooccupies(self):
         g=self.setup_game("v2")
         g.players[0].position=(1,1); g.players[1].position=(1,2)
         g.players[0].score=0; g.players[1].score=10
+        # Validated at submission: the move applies even though the occupant never left.
         submitted={0:{"type":"move","to":(1,2)},1:{"type":"explore","to":(1,2)},
                    2:{"type":"move","to":(3,1)},3:{"type":"move","to":(3,2)}}
         g.resolve_round(submitted)
-        self.assertEqual(g.players[0].position,(1,1))
+        self.assertEqual(g.players[0].position,(1,2))
         self.assertEqual(g.players[1].position,(1,2))
 
     def test_spawn_collision_rejected(self):

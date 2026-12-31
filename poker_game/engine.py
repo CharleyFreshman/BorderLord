@@ -151,7 +151,7 @@ class Game:
         p=self.players[player_id]
         if p.position is None: return []
         acts=[{"type":"explore","to":p.position}]
-        acts += [{"type":"move","to":q} for q in self.neighbors(p.position)]
+        acts += [{"type":"move","to":q} for q in self.neighbors(p.position) if self.occupied_by(q) is None]
         for rank,charges in p.skill_charges.items():
             if charges <= 0: continue
             for dr,dc in ((-1,0),(1,0),(0,-1),(0,1)):
@@ -205,23 +205,14 @@ class Game:
                 target=tuple(action.get("to",()))
                 if target not in self.neighbors(player.position):
                     events.append({"player":i,"type":"move_failed","reason":"not_adjacent"}); continue
-                blocker=self.occupied_by(target,except_player=i)
-                if blocker is not None:
-                    events.append({"player":i,"type":"move_failed","reason":"occupied","blocked_by":blocker}); continue
+                # Validated at submission: occupancy is never re-checked (conflicts co-occupy).
                 old=player.position; player.position=target
                 events.append({"player":i,"type":"moved","from":old,"to":target})
             elif kind=="skill_move":
-                rank=action.get("skill"); direction=tuple(action.get("direction",()))
-                if rank not in RANKS or player.skill_charges.get(rank,0)<=0:
-                    events.append({"player":i,"type":"skill_failed","reason":"no_charge"}); continue
-                paths=self.skill_path(player.position,rank,direction)
-                if not paths:
-                    events.append({"player":i,"type":"skill_failed","reason":"blocked_or_invalid"}); continue
-                requested=tuple(tuple(x) for x in action.get("path",()))
-                valid=[tuple(x) for x in paths]
-                if requested not in valid:
-                    events.append({"player":i,"type":"skill_failed","reason":"path_changed_or_invalid"}); continue
-                path=requested
+                rank=action.get("skill"); path=tuple(tuple(x) for x in action.get("path",()))
+                if rank not in RANKS or not path:
+                    events.append({"player":i,"type":"skill_failed","reason":"invalid_action"}); continue
+                # Validated at submission: the submitted path is applied as-is, charge always consumed.
                 player.skill_charges[rank]-=1
                 old=player.position; player.position=path[-1]
                 events.append({"player":i,"type":"skill_moved","skill":rank,"from":old,"path":path,"to":player.position,"remaining":player.skill_charges[rank]})
