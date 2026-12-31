@@ -13,6 +13,7 @@ h1 small{font-family:inherit;font-size:12px;letter-spacing:.2em;color:var(--gold
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:#fffdf6;border-radius:999px;padding:4px 12px;font-size:12px;color:var(--ink2)}
 .chip b{color:var(--ink)}
+.chipbtn{padding:4px 12px;font-size:12px;border-radius:999px;font-weight:600}
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:16px;padding:16px 22px 28px;max-width:1420px;margin:0 auto;align-items:start}
 .panel{background:linear-gradient(#fffdf6,#f8efdb);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 22px #6b4d1a12;padding:14px}
 .title{font-family:Georgia,serif;font-weight:700;margin:0 0 10px;font-size:14px;letter-spacing:.14em;color:var(--ink2);text-transform:uppercase}
@@ -115,6 +116,8 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
   <div class="chips">
     <span class="chip" id="chipMode">—</span>
     <span class="chip" id="chipRound">尚未开始</span>
+    <button class="chipbtn" id="btnBack" disabled>返回</button>
+    <button class="chipbtn" id="btnRestart" disabled>重新开始</button>
   </div>
 </header>
 
@@ -213,9 +216,9 @@ const RANKS=['J','Q','K'];
 const RVAL={J:0,Q:0,K:0};
 const SKILLDESC={J:'直线冲刺两格',Q:'转角移动两格',K:'跳过障碍落无主地'};
 const LEVELS={
-  easy:{name:'简单',greedy:.18,noise:18,distW:0,chargeW:10},
-  normal:{name:'普通',greedy:.55,noise:1.2,distW:2.8,chargeW:2.5,perfectDist:1},
-  hard:{name:'困难',greedy:.9,noise:1.5,distW:3.5,chargeW:4,perfectDist:1,goalW:1,charW:3,deferW:.5,blockW:3}
+  easy:{name:'简单',greedy:.5,noise:18,distW:0,chargeW:10},
+  normal:{name:'普通',greedy:.76,noise:1.2,distW:2.8,chargeW:2.5,perfectDist:1},
+  hard:{name:'困难',greedy:1,noise:1.5,distW:3.5,chargeW:4,perfectDist:1,goalW:1,charW:3,deferW:.5,blockW:3}
 };
 /* 卡面图片接口：把图片放到 assets/cards/ 下即自动启用。
    back.png、spades-1..N.png、spades-J.png / hearts-Q.png 等；缺失的文件自动回退到文字牌面。 */
@@ -254,9 +257,15 @@ function updateHint(){
 ['sPlayers','sRows','sCols','sNumMax'].forEach(id=>$(id).oninput=updateHint);
 $('sVariant').onchange=()=>{const v=$('sVariant').value;const m=v==='v4'?[3,1]:[1,0];$('sSame').value=m[0];$('sDiff').value=m[1]};
 $('btnStart').onclick=startGame;
-function backToStart(){$('endScreen').classList.add('hidden');$('startScreen').classList.remove('hidden');G=null}
+function syncTopButtons(){const on=!!G;$('btnBack').disabled=!on;$('btnRestart').disabled=!on}
+function backToStart(){
+  $('endScreen').classList.add('hidden');$('roleScreen').classList.add('hidden');
+  $('startScreen').classList.remove('hidden');G=null;syncTopButtons();
+}
 $('btnAgain').onclick=backToStart;
 $('btnReview').onclick=()=>$('endScreen').classList.add('hidden');
+$('btnBack').onclick=()=>{if(!G)return;if(confirm('返回开始界面？当前对局进度将丢失。'))backToStart()};
+$('btnRestart').onclick=()=>{if(!G)return;if(confirm('重新开始一局？将使用当前设置。'))startGame()};
 updateHint();
 
 function startGame(){
@@ -269,7 +278,8 @@ function startGame(){
   G={cfg:c,players:[],tiles:new Map(),round:0,phase:'role',submitted:{},order:[],log:[]};
   for(let i=0;i<c.players;i++)G.players.push({id:i,suit:null,role:null,pos:null,score:0,charges:{J:0,Q:0,K:0},ai:i>0,name:i?'':'你'});
   ui.cat=null;ui.pending=null;ui.targets.clear();ui.turn=-1;
-  $('startScreen').classList.add('hidden');
+  $('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');
+  syncTopButtons();
   showRole();
 }
 function showRole(suit){
