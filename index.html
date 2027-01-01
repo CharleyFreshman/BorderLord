@@ -123,7 +123,6 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
 
 <div class="stage">
   <main class="panel">
-    <div class="board-head"><div class="title" style="margin:0">边境领地</div><div class="hint" id="roundLabel">等待开局</div></div>
     <div class="board-wrap"><div id="board" class="board"></div></div>
     <div class="actions" id="actionBar"><div class="hint">在开始界面配置并开局。</div></div>
     <div class="legend">
@@ -157,11 +156,11 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
         <h2 class="title">玩法说明</h2>
         <ul class="rules">
           <li><b>目标</b>：回合上限时积分最高者获胜。数字土地按点数×倍率计分，人物牌当前计 0 分、价值在技能次数。</li>
-          <li><b>每轮</b>：所有领主同时秘密提交一个行动 —— 开荒、移动或技能移动，然后统一结算。</li>
+          <li><b>每轮</b>：所有领主同时提交一个行动 —— 开荒、移动或技能移动，然后统一结算。</li>
           <li><b>开荒</b>：翻开脚下土地。同花色按同花倍率得分并占领；异花色按异花倍率得分，土地保留。</li>
           <li><b>占领</b>：已被占领的土地他人无法再得分；开荒到自己花色的人物牌，额外获得技能次数。</li>
-          <li><b>结算顺序</b>：按本轮开始时的积分从低到高结算，同分随机 —— 落后的人先动。</li>
           <li><b>技能</b>：开局的角色牌自带技能次数，只在使用成功时扣除。</li>
+          <li><b>结算顺序</b>：按本轮开始时的积分从低到高顺序结算，同分随机。</li>
         </ul>
       </section>
       <section class="panel">
@@ -204,7 +203,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
   <div class="start">
     <div class="hero"><div class="tag">THE ESTATES ARE SETTLED</div><h2>对局结束</h2><p id="endTitle"></p></div>
     <div class="end-list" id="endList"></div>
-    <div class="start-actions"><button id="btnReview">返回棋盘复盘</button><button class="primary" id="btnAgain">再来一局</button></div>
+    <div class="start-actions"><button id="btnReview">返回棋盘</button><button class="primary" id="btnAgain">再来一局</button></div>
   </div>
 </div>
 
@@ -478,7 +477,7 @@ function renderBar(){
     return;
   }
   if(G.phase==='end'){
-    bar.innerHTML='<span class="hint">对局结束，可先复盘棋盘</span><button id="btnRank">查看排名</button><button class="primary" id="btnNew">再来一局</button>';
+    bar.innerHTML='<span class="hint">对局结束</span><button id="btnRank">查看排名</button><button class="primary" id="btnNew">再来一局</button>';
     $('btnRank').onclick=showEnd;
     $('btnNew').onclick=backToStart;
     return;
@@ -505,9 +504,8 @@ function renderBar(){
 }
 function renderLabels(){
   const c=G.cfg;
-  $('chipMode').innerHTML=`<b>${c.players}</b> 人 · ${LEVELS[c.level].name}`;
   $('chipRound').textContent=G.phase==='spawn'?'选择出生地':G.phase==='end'?'对局结束':`第 ${Math.min(G.round+1,c.rounds)}/${c.rounds} 轮`;
-  $('roundLabel').textContent=G.phase==='spawn'?'选择出生地':G.phase==='end'?'对局结束':`第 ${Math.min(G.round+1,c.rounds)}/${c.rounds} 轮 · 行动提交`;
+  $('chipMode').innerHTML=`<b>${c.players}</b> 人 · ${LEVELS[c.level].name}`;
 }
 function renderLog(){$('log').innerHTML=G.log.map(x=>`<div>${x}</div>`).join('')}
 
