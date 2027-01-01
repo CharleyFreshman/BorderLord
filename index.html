@@ -216,7 +216,7 @@ const RANKS=['J','Q','K'];
 const RVAL={J:0,Q:0,K:0};
 const SKILLDESC={J:'直线冲刺两格',Q:'转角移动两格',K:'跳过障碍落无主地'};
 const LEVELS={
-  easy:{name:'简单',greedy:.5,noise:18,distW:0,chargeW:10},
+  easy:{name:'简单',greedy:.6,noise:18,distW:0,chargeW:10},
   normal:{name:'普通',greedy:.76,noise:1.2,distW:2.8,chargeW:2.5,perfectDist:1},
   hard:{name:'困难',greedy:1,noise:1.5,distW:3.5,chargeW:4,perfectDist:1,goalW:1,charW:3,deferW:.5,blockW:3}
 };
@@ -318,7 +318,7 @@ function pickRole(suit,rank){
   for(let i=1;i<G.players.length;i++){
     const p=G.players[i];
     p.suit=rest[i-1];p.role=RANKS[ri(3)];p.charges[p.role]+=G.cfg.charges;
-    p.name=`${LEVELS[G.cfg.level].name}人机${i}`;
+    p.name=`人机${i}`;
   }
   buildMap();
   const free=shuffle([...G.tiles.keys()]);
@@ -728,7 +728,9 @@ function blockFields(p,opp){
 }
 function scoreAction(p,a,lv){
   if(a.type==='explore'){
-    let s=12+expectTile(p,G.tiles.get(key(a.to)))*2;
+    const cur=G.tiles.get(key(a.to));
+    let s=12+expectTile(p,cur)*2;
+    if(cur&&cur.revealed&&cur.suit!==p.suit)s-=25;
     if(lv.deferW){
       const gi=goalInfo(p);
       if(gi.gp){
