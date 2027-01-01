@@ -169,7 +169,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
         <div class="grid2">
           <label class="field"><b>玩家人数</b><select id="sPlayers"><option value="2">2 人</option><option value="3">3 人</option><option value="4" selected>4 人</option></select></label>
           <label class="field"><b>人机难度</b><select id="sLevel"><option value="easy" selected>简单</option><option value="normal">普通</option><option value="hard">困难</option></select></label>
-          <label class="field"><b>规则版本</b><select id="sVariant"><option value="v2" selected>V2 · 暗牌</option><option value="face_up">V1 · 明牌</option><option value="v4">V4 · 收益加倍</option></select></label>
+          <label class="field"><b>规则版本</b><select id="sVariant"><option value="v2" selected>V2 · 暗牌</option><option value="face_up">V1 · 明牌</option><option value="v4">V4 · 异色收益</option></select></label>
         </div>
         <div class="grid3" style="margin-top:10px">
           <label class="field"><b>行数</b><input id="sRows" type="number" min="4" max="12" value="8"></label>
@@ -255,7 +255,7 @@ function updateHint(){
   $('deckHint').style.color=n>cells?'#ad3a34':'';
 }
 ['sPlayers','sRows','sCols','sNumMax'].forEach(id=>$(id).oninput=updateHint);
-$('sVariant').onchange=()=>{const v=$('sVariant').value;const m=v==='v4'?[3,1]:[1,0];$('sSame').value=m[0];$('sDiff').value=m[1]};
+$('sVariant').onchange=()=>{const v=$('sVariant').value;const m=v==='v4'?[2,1]:[1,0];$('sSame').value=m[0];$('sDiff').value=m[1]};
 $('btnStart').onclick=startGame;
 function syncTopButtons(){const on=!!G;$('btnBack').disabled=!on;$('btnRestart').disabled=!on}
 function backToStart(){

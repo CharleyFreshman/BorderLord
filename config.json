@@ -20,7 +20,7 @@
   "variants": {
     "v2": {"same_suit_multiplier": 1, "different_suit_multiplier": 0, "reveal_on_explore": true, "mismatch_land_remains": true},
     "face_up": {"same_suit_multiplier": 1, "different_suit_multiplier": 0, "reveal_on_explore": false, "mismatch_land_remains": true},
-    "v4": {"same_suit_multiplier": 3, "different_suit_multiplier": 1, "reveal_on_explore": true, "mismatch_land_remains": true}
+    "v4": {"same_suit_multiplier": 2, "different_suit_multiplier": 1, "reveal_on_explore": true, "mismatch_land_remains": true}
   },
   "characters": {
     "role_card_selection": "Each player selects one J/Q/K card of their own suit as their pawn identity. That rank is removed from the land deck.",

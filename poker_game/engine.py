@@ -57,7 +57,7 @@ class GameConfig:
         presets = {
             "v2": dict(same_suit_multiplier=1, different_suit_multiplier=0, reveal_on_explore=True, mismatch_land_remains=True),
             "face_up": dict(same_suit_multiplier=1, different_suit_multiplier=0, reveal_on_explore=False, mismatch_land_remains=True),
-            "v4": dict(same_suit_multiplier=3, different_suit_multiplier=1, reveal_on_explore=True, mismatch_land_remains=True),
+            "v4": dict(same_suit_multiplier=2, different_suit_multiplier=1, reveal_on_explore=True, mismatch_land_remains=True),
         }
         if variant not in presets: raise ValueError(f"unknown variant: {variant}")
         return cls(variant=variant, **(presets[variant] | overrides))

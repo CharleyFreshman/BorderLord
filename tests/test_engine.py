@@ -32,10 +32,10 @@ class EngineTests(unittest.TestCase):
         g.resolve_round(self.actions({"type":"explore","to":(1,2)}))
         self.assertEqual(g.players[0].score,7); self.assertIsNone(g.tiles[(1,2)].claimed_by)
 
-    def test_v4_match_scores_three_multiplier_and_claims(self):
+    def test_v4_match_scores_two_multiplier_and_claims(self):
         g=self.setup_game("v4"); g.players[0].position=(1,1)
         g.resolve_round(self.actions({"type":"explore","to":(1,1)}))
-        self.assertEqual(g.players[0].score,15); self.assertEqual(g.tiles[(1,1)].claimed_by,0)
+        self.assertEqual(g.players[0].score,10); self.assertEqual(g.tiles[(1,1)].claimed_by,0)
 
     def test_face_up_variant_reveals_all_tiles(self):
         cfg=GameConfig.preset("face_up", rows=4, cols=4, numeric_max=2, seed=2)

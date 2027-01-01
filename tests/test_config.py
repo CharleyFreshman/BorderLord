@@ -5,7 +5,7 @@ class ConfigTests(unittest.TestCase):
     def test_presets_are_configurable(self):
         self.assertEqual(GameConfig.preset('v2').same_suit_multiplier, 1)
         self.assertEqual(GameConfig.preset('face_up').different_suit_multiplier, 0)
-        self.assertEqual(GameConfig.preset('v4').same_suit_multiplier, 3)
+        self.assertEqual(GameConfig.preset('v4').same_suit_multiplier, 2)
         self.assertEqual(GameConfig.preset('v4').different_suit_multiplier, 1)
         custom=GameConfig.preset('v4', same_suit_multiplier=4, different_suit_multiplier=2, rounds=40)
         self.assertEqual((custom.same_suit_multiplier,custom.different_suit_multiplier,custom.rounds),(4,2,40))
