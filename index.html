@@ -236,13 +236,13 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
         <label class="field"><b>同花倍率</b><input id="nSame" type="number" min="0" max="10" value="1"></label>
         <label class="field"><b>异花倍率</b><input id="nDiff" type="number" min="0" max="10" value="0"></label>
       </div>
-      <div class="grid3" style="margin-top:10px">
+      <div class="grid2" style="margin-top:10px">
         <label class="field"><b>技能次数</b><input id="nCharges" type="number" min="0" max="10" value="2"></label>
         <label class="field"><b>保存</b><span style="display:flex;gap:8px"><button id="btnSaveCfg">保存设置</button></span></label>
-        <label class="field"><b>准备</b><span style="display:flex;gap:8px"><button id="btnReady">准备</button></span></label>
       </div>
       <div id="netMsg" class="hint" style="margin-top:10px;color:#ad3a34"></div>
       <div class="start-actions" style="margin-top:14px">
+        <button id="btnReady">准备</button>
         <button id="btnNetResume" style="display:none">进入对局中</button>
         <button class="primary" id="btnNetStart">开始游戏</button>
         <button id="btnLeave">离开房间</button>
