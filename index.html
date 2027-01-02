@@ -187,7 +187,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
         <p class="hint" id="deckHint" style="margin:12px 0 0"></p>
       </section>
     </div>
-    <div class="start-actions"><button class="primary" id="btnStart">开始游戏</button></div>
+    <div class="start-actions"><button class="primary" id="btnStart">开始游戏</button><button id="btnOnline">联机对战</button></div>
     <p class="hint" style="text-align:center;margin-top:16px">你只选择自己的角色牌与出生地，其余领主由系统随机分配。</p>
   </div>
 </div>
@@ -198,6 +198,60 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
     <div class="role-grid" id="roleGrid"></div>
   </div>
 </div>
+
+<div class="overlay hidden" id="onlineScreen">
+  <div class="start">
+    <div class="hero"><div class="tag">ONLINE ROOMS</div><h2>联机对战</h2><p id="netStatus">输入相同房间号即可进入同一房间。</p></div>
+    <section class="panel" id="netJoin">
+      <h2 class="title">进入房间</h2>
+      <div class="grid2">
+        <label class="field"><b>你的名字</b><input id="netName" type="text" maxlength="12" placeholder="例如 小明"></label>
+        <label class="field"><b>房间号</b><input id="netCode" type="text" maxlength="6" placeholder="例如 A1B2C3" style="text-transform:uppercase"></label>
+      </div>
+      <div class="start-actions" style="margin-top:12px">
+        <button id="btnJoin">加入房间</button>
+        <button class="primary" id="btnCreate">创建房间</button>
+      </div>
+      <p class="hint" style="margin:10px 0 0">名字会保存在本机，下次自动填入。房间内所有人都能改设置，房主决定开始。</p>
+    </section>
+    <section class="panel hidden" id="netLobby">
+      <h2 class="title" style="display:flex;align-items:center;gap:10px;flex-wrap:nowrap">房间
+        <span id="netRoomCode" style="font-size:26px;letter-spacing:4px;color:#a87b16"></span>
+        <button id="btnCopyCode" style="font-size:13px;padding:4px 10px">复制房间号</button>
+      </h2>
+      <div id="netMembers" class="hint" style="margin-top:12px">加载中…</div>
+      <h2 class="title" style="margin-top:16px">对局设置</h2>
+      <div class="grid3">
+        <label class="field"><b>玩家人数</b><select id="nPlayers"><option value="2">2 人</option><option value="3">3 人</option><option value="4" selected>4 人</option></select></label>
+        <label class="field"><b>人机难度</b><select id="nLevel"><option value="easy">简单</option><option value="normal">普通</option><option value="hard" selected>困难</option></select></label>
+        <label class="field"><b>规则版本</b><select id="nVariant"><option value="v2" selected>V2 · 暗牌</option><option value="face_up">V1 · 明牌</option><option value="v4">V4 · 异色收益</option></select></label>
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <label class="field"><b>行数</b><input id="nRows" type="number" min="4" max="12" value="8"></label>
+        <label class="field"><b>列数</b><input id="nCols" type="number" min="4" max="12" value="8"></label>
+        <label class="field"><b>回合上限</b><input id="nRounds" type="number" min="1" max="100" value="30"></label>
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <label class="field"><b>数字上限</b><input id="nNumMax" type="number" min="1" max="10" value="10"></label>
+        <label class="field"><b>同花倍率</b><input id="nSame" type="number" min="0" max="10" value="1"></label>
+        <label class="field"><b>异花倍率</b><input id="nDiff" type="number" min="0" max="10" value="0"></label>
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <label class="field"><b>技能次数</b><input id="nCharges" type="number" min="0" max="10" value="2"></label>
+        <label class="field"><b>保存</b><span style="display:flex;gap:8px"><button id="btnSaveCfg">保存设置</button></span></label>
+        <label class="field"><b>准备</b><span style="display:flex;gap:8px"><button id="btnReady">准备</button></span></label>
+      </div>
+      <div id="netMsg" class="hint" style="margin-top:10px;color:#ad3a34"></div>
+      <div class="start-actions" style="margin-top:14px">
+        <button class="primary" id="btnNetStart">开始游戏</button>
+        <button id="btnLeave">离开房间</button>
+      </div>
+    </section>
+    <div class="start-actions"><button id="btnNetBack">返回</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 
 <div class="overlay hidden" id="endScreen">
   <div class="start">
@@ -226,6 +280,8 @@ const $=id=>document.getElementById(id);
 const key=p=>p[0]+','+p[1];
 let RND=Math.random,G=null;
 const ui={cat:null,pending:null,targets:new Map(),turn:-1,flash:null};
+function mySeat(){return (window.NET&&window.NET.online)?window.NET.seat:0}
+function myPlayer(){return G.players[mySeat()]}
 
 const ri=n=>Math.floor(RND()*n);
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -283,8 +339,14 @@ function startGame(){
 }
 function showRole(suit){
   const box=$('roleGrid');box.innerHTML='';
+  if(window.NET&&NET.online&&!suit){
+    const me=G.players[NET.seat];
+    if(me&&me.suit)suit=me.suit;
+  }
   if(!suit){
-    $('roleInfo').textContent=`先选花色，再选角色 · 其余 ${G.cfg.players-1} 位为「${LEVELS[G.cfg.level].name}」人机，花色与角色随机`;
+    $('roleInfo').textContent=(window.NET&&NET.online)
+      ?'先选花色，再选角色牌'
+      :`先选花色，再选角色 · 其余 ${G.cfg.players-1} 位为「${LEVELS[G.cfg.level].name}」人机，花色与角色随机`;
     for(const s of SUITS){
       const b=document.createElement('button');
       b.className='role-card';b.style.setProperty('--sc',`var(--${s})`);b.style.borderColor=`var(--${s})`;
@@ -301,17 +363,24 @@ function showRole(suit){
       b.onclick=()=>pickRole(suit,r);
       box.append(b);
     }
-    const back=document.createElement('button');
-    back.className='role-card';
-    back.innerHTML=`<span class="rc-rank" style="font-size:26px">←</span><span class="rc-sub">重选花色</span>`;
-    back.onclick=()=>showRole();
-    box.append(back);
+    if(!(window.NET&&NET.online)){
+      const back=document.createElement('button');
+      back.className='role-card';
+      back.innerHTML=`<span class="rc-rank" style="font-size:26px">←</span><span class="rc-sub">重选花色</span>`;
+      back.onclick=()=>showRole();
+      box.append(back);
+    }
   }
   $('roleScreen').classList.remove('hidden');
 }
 function pickRole(suit,rank){
   $('roleScreen').classList.add('hidden');
-  const me=G.players[0];
+  if(window.NET&&NET.online){
+    NET.ch.send({type:'broadcast',event:'setup',payload:{seat:NET.seat,kind:'role',rank}});
+    $('actionBar').innerHTML='<span class="hint">已选择角色，等待其他玩家…</span>';
+    return;
+  }
+  const me=myPlayer();
   me.suit=suit;me.role=rank;me.charges[rank]+=G.cfg.charges;
   const rest=shuffle(SUITS.filter(s=>s!==suit));
   for(let i=1;i<G.players.length;i++){
@@ -432,7 +501,7 @@ function renderBoard(){
         el.append(f);
       }
       const here=G.players.filter(p=>p.pos&&key(p.pos)===k);
-      if(here.some(p=>p.id===0))el.classList.add('here');
+      if(here.some(p=>p.id===mySeat()))el.classList.add('here');
       if(here.length){
         const box=document.createElement('div');box.className='pawns';
         for(const p of here){
@@ -463,7 +532,7 @@ function renderPlayers(){
   $('players').innerHTML=G.players.map(p=>{
     const skill=`J${p.charges.J} Q${p.charges.Q} K${p.charges.K}`;
     const pos=p.pos?`第 ${p.pos[0]+1} 行 ${p.pos[1]+1} 列`:'未出生';
-    return `<div class="pl ${p.id===0?'you':''} ${ui.turn===p.id?'turn':''}" style="--c:var(--${p.suit||'spades'})">
+    return `<div class="pl ${p.id===mySeat()?'you':''} ${ui.turn===p.id?'turn':''}" style="--c:var(--${p.suit||'spades'})">
       <span class="suit">${p.suit?SYM[p.suit]:'?'}</span>
       <div><div class="pname">${p.name}${p.ai?`<span class="lv">${LEVELS[G.cfg.level].name}</span>`:''}</div>
       <div class="psub">${p.role||'未选角色'} · ${pos} · 技能 ${skill}</div></div>
@@ -482,7 +551,7 @@ function renderBar(){
     $('btnNew').onclick=backToStart;
     return;
   }
-  const me=G.players[0];
+  const me=myPlayer();
   const on=c=>ui.cat===c?' active':'';
   let html='<span class="hint">本轮行动</span>';
   html+=`<button data-c="move" class="${on('move')}" ${ui.cat==='move'?'disabled':''}>移动</button>`;
@@ -512,7 +581,7 @@ function renderLog(){$('log').innerHTML=G.log.map(x=>`<div>${x}</div>`).join('')
 /* ---------- 交互 ---------- */
 function selectCat(cat){
   ui.cat=cat;ui.pending=null;ui.targets.clear();
-  const me=G.players[0];
+  const me=myPlayer();
   if(cat==='explore'){
     if(canExplore(me)){ui.pending={type:'explore',to:me.pos};ui.targets.set(key(me.pos),ui.pending)}
   }else if(cat==='move'){
@@ -531,7 +600,11 @@ function pickTarget(pos){
 }
 function chooseSpawn(pos){
   if(occupiedBy(pos))return;
-  G.players[0].pos=pos;
+  if(window.NET&&NET.online){
+    NET.ch.send({type:'broadcast',event:'setup',payload:{seat:NET.seat,kind:'spawn',pos}});
+    return;
+  }
+  G.players[mySeat()].pos=pos;
   G.phase='plan';G.round=0;
   pushLog(`你落在第 ${pos[0]+1} 行第 ${pos[1]+1} 列。`);
   render();
@@ -539,7 +612,13 @@ function chooseSpawn(pos){
 function submitHuman(){
   if(!ui.pending)return;
   const a=ui.pending;
-  G.submitted[0]=a;
+  if(window.NET&&NET.online){
+    ui.cat=null;ui.pending=null;ui.targets.clear();
+    NET.submit(a);
+    render();
+    return;
+  }
+  G.submitted[mySeat()]=a;
   pushLog(`第 ${G.round+1} 轮：你提交「${actText(a)}」。`);
   for(const p of G.players)if(p.ai)G.submitted[p.id]=aiAction(p);
   ui.cat=null;ui.pending=null;ui.targets.clear();
@@ -793,5 +872,420 @@ function aiAction(p){
   }
   return best;
 }
+</script>
+
+<script>
+/* ---------- 联机（Supabase） ---------- */
+const SUPA_URL='https://zhlbfrpkghrwluwuxjos.supabase.co';
+const SUPA_KEY='sb_publishable_EkPbW0FuQWF93wRAl1U7iw_wK80iibf';
+const NET={online:false,seat:0,isHost:false,room:null,members:[],user:null,ch:null,
+           pending:{},submitted:false,waiting:false,cfg:null,name:'',deadline:0,autoT:null,
+           setupStage:'',setupT:null};
+const ROUND_MS=20000;
+const SETUP_MS=10000;
+window.NET=NET;
+let sb=null;
+const $n=id=>document.getElementById(id);
+function netMsg(t){const el=$n('netMsg');if(el)el.textContent=t||''}
+function normCfg(c){return{players:+c.players||4,level:c.level||'easy',variant:c.variant||'v2',
+  rows:+c.rows||8,cols:+c.cols||8,numMax:+c.numMax||10,rounds:+c.rounds||30,
+  same:+c.same||0,diff:+c.diff||0,charges:+c.charges||0,seed:c.seed||''}}
+
+async function netInit(){
+  if(sb)return sb;
+  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
+  const {data}=await sb.auth.getSession();
+  if(!data.session){
+    const r=await sb.auth.signInAnonymously();
+    if(r.error)throw r.error;
+  }
+  const u=await sb.auth.getUser();
+  NET.user=u.data.user.id;
+  return sb;
+}
+function randCode(){
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length:6},()=>A[Math.floor(Math.random()*A.length)]).join('');
+}
+const CFG_LABEL={players:'人数',level:'难度',variant:'规则版本',rows:'行数',cols:'列数',
+  rounds:'回合上限',numMax:'数字上限',same:'同花倍率',diff:'异花倍率',charges:'技能次数'};
+function inputName(){
+  const v=($n('netName').value||'').trim().slice(0,12);
+  const name=v||('玩家'+Math.floor(Math.random()*90+10));
+  localStorage.setItem('bl_name',name);
+  return name;
+}
+function readLobbyCfg(){
+  return{players:+$n('nPlayers').value,level:$n('nLevel').value,variant:$n('nVariant').value,
+    rows:+$n('nRows').value,cols:+$n('nCols').value,rounds:+$n('nRounds').value,
+    numMax:+$n('nNumMax').value,same:+$n('nSame').value,diff:+$n('nDiff').value,
+    charges:+$n('nCharges').value};
+}
+function fillLobbyCfg(c){
+  const map={nPlayers:'players',nLevel:'level',nVariant:'variant',nRows:'rows',nCols:'cols',
+    nRounds:'rounds',nNumMax:'numMax',nSame:'same',nDiff:'diff',nCharges:'charges'};
+  const act=document.activeElement;
+  for(const [id,k] of Object.entries(map)){
+    const el=$n(id);
+    if(!el||el===act)continue;
+    if(c[k]!==undefined&&c[k]!==null)el.value=c[k];
+  }
+}
+async function netCreate(){
+  await netInit();
+  NET.name=inputName();
+  const code=randCode();
+  const settings=normCfg(readCfg());
+  const {error}=await sb.from('rooms').insert({code,host_id:NET.user,settings});
+  if(error)return netMsg('创建失败：'+error.message);
+  const {error:e2}=await sb.from('members').insert({room_code:code,seat:0,user_id:NET.user,name:NET.name,is_host:true,ready:true});
+  if(e2)return netMsg('创建失败：'+e2.message);
+  await netEnter(code);
+}
+async function netJoinRoom(){
+  const code=($n('netCode').value||'').trim().toUpperCase();
+  if(!code)return netMsg('请输入房间号');
+  await netInit();
+  NET.name=inputName();
+  const {data:room,error}=await sb.from('rooms').select('*').eq('code',code).maybeSingle();
+  if(error)return netMsg('查询失败：'+error.message);
+  if(!room)return netMsg('房间不存在');
+  const {data:ms}=await sb.from('members').select('seat').eq('room_code',code);
+  const used=new Set((ms||[]).map(m=>m.seat));
+  let seat=0;while(used.has(seat))seat++;
+  if(seat>=4)return netMsg('房间已满（4 人）');
+  const {error:e2}=await sb.from('members').insert({room_code:code,seat,user_id:NET.user,name:NET.name});
+  if(e2)return netMsg('加入失败：'+e2.message);
+  await netEnter(code);
+}
+async function netEnter(code){
+  NET.room=code;
+  $n('netJoin').classList.add('hidden');
+  $n('netLobby').classList.remove('hidden');
+  $n('onlineScreen').classList.remove('hidden');
+  $n('startScreen').classList.add('hidden');
+  $n('netRoomCode').textContent=code;
+  if(NET.ch)await sb.removeChannel(NET.ch);
+  NET.ch=sb.channel('room-'+code,{config:{broadcast:{self:true}}});
+  NET.ch.on('broadcast',{event:'state'},({payload})=>{if(payload&&payload.state&&!NET.isHost)netApplyState(payload.state)})
+        .on('broadcast',{event:'notice'},({payload})=>{netMsg(payload.text);refreshLobby()})
+        .on('broadcast',{event:'submit'},({payload})=>{if(NET.isHost&&payload)hostReceive(payload)})
+        .on('broadcast',{event:'setup'},({payload})=>{if(NET.isHost&&payload)hostSetup(payload)})
+        .on('postgres_changes',{event:'*',schema:'public',table:'members',filter:'room_code=eq.'+code},()=>refreshLobby())
+        .on('postgres_changes',{event:'UPDATE',schema:'public',table:'rooms',filter:'code=eq.'+code},()=>refreshLobby());
+  await NET.ch.subscribe();
+  await refreshLobby();
+}
+async function refreshLobby(){
+  if(!NET.room)return;
+  const {data:room}=await sb.from('rooms').select('*').eq('code',NET.room).maybeSingle();
+  if(!room){netMsg('房间已被解散');return}
+  const {data:ms}=await sb.from('members').select('*').eq('room_code',NET.room).order('seat');
+  NET.members=ms||[];
+  NET.cfg=room.settings||{};
+  NET.isHost=room.host_id===NET.user;
+  const me=NET.members.find(m=>m.user_id===NET.user);
+  if(me)NET.seat=me.seat;
+  $n('netMembers').innerHTML=NET.members.map(m=>{
+    const tag=[m.is_host?'房主':'',m.user_id===NET.user?'你':'',m.is_bot?'人机':''].filter(Boolean).join('·');
+    return `<div>座位 ${m.seat+1} · ${m.name}${tag?'（'+tag+'）':''} · ${m.ready?'已准备':'未准备'}</div>`;
+  }).join('')||'<div>暂无成员</div>';
+  const c=NET.cfg;
+  fillLobbyCfg(c);
+  $n('btnReady').textContent=me&&me.ready?'取消准备':'准备';
+  $n('btnReady').disabled=false;
+  $n('btnSaveCfg').disabled=false;
+  $n('btnNetStart').disabled=!NET.isHost;
+  if(room.status==='playing'&&room.state&&!NET.online)netApplyState(room.state);
+}
+async function netToggleReady(){
+  const me=NET.members.find(m=>m.user_id===NET.user);
+  if(!me)return;
+  await sb.from('members').update({ready:!me.ready}).eq('room_code',NET.room).eq('seat',me.seat);
+  refreshLobby();
+}
+async function netSaveCfg(){
+  if(!NET.room)return;
+  const settings=readLobbyCfg();
+  const old=NET.cfg||{};
+  const changed=[];
+  for(const k of Object.keys(CFG_LABEL)){
+    if(String(settings[k])!==String(old[k]))changed.push(`${CFG_LABEL[k]} ${old[k]===undefined?'—':old[k]}→${settings[k]}`);
+  }
+  if(!changed.length)return netMsg('设置没有变化');
+  const {error}=await sb.from('rooms').update({settings}).eq('code',NET.room);
+  if(error)return netMsg('保存失败：'+error.message);
+  const who=NET.name||'某位玩家';
+  if(NET.ch)NET.ch.send({type:'broadcast',event:'notice',payload:{text:`${who} 修改了：${changed.join('、')}`}});
+  netMsg(`已保存：${changed.join('、')}`);
+  refreshLobby();
+}
+async function netCopyCode(){
+  const code=NET.room||'';
+  try{await navigator.clipboard.writeText(code);netMsg('已复制房间号：'+code)}
+  catch(e){netMsg('复制失败，请手动选中房间号：'+code)}
+}
+function packState(){
+  return{cfg:G.cfg,round:G.round,phase:G.phase,deadline:NET.deadline||null,
+    players:G.players.map(p=>({id:p.id,suit:p.suit,role:p.role,pos:p.pos,score:p.score,charges:{...p.charges},name:p.name,ai:!!p.ai})),
+    tiles:[...G.tiles].map(([k,t])=>[k,{suit:t.suit,value:t.value,rank:t.rank,revealed:t.revealed,claimedBy:t.claimedBy,explorers:[...t.explorers]}]),
+    log:G.log.slice(0,60)};
+}
+function unpackState(s){
+  G={cfg:s.cfg,round:s.round,phase:s.phase,submitted:{},order:[],log:s.log||[],
+     players:s.players.map(p=>({...p,charges:{...p.charges}})),
+     tiles:new Map(s.tiles.map(([k,t])=>[k,{pos:k.split(',').map(Number),suit:t.suit,value:t.value,
+       rank:t.rank,revealed:t.revealed,claimedBy:t.claimedBy,explorers:new Set(t.explorers||[])}]))};
+}
+function broadcastState(st){
+  if(NET.ch)NET.ch.send({type:'broadcast',event:'state',payload:{state:st||packState()}});
+}
+function netApplyState(s){
+  unpackState(s);
+  NET.online=true;NET.submitted=false;NET.waiting=false;
+  if(s.deadline)NET.deadline=s.deadline;
+  ui.cat=null;ui.pending=null;ui.targets.clear();ui.turn=-1;
+  $n('onlineScreen').classList.add('hidden');
+  $n('startScreen').classList.add('hidden');
+  if(G.phase==='setup'){netLocalSetupUI();return}
+  render();
+}
+function buildGame(cfg,seats){
+  RND=cfg.seed?mulberry32(hashSeed(cfg.seed)):Math.random;
+  G={cfg,players:[],tiles:new Map(),round:0,phase:'setup',submitted:{},order:[],log:[]};
+  seats.forEach(s=>{
+    G.players.push({id:s.id,suit:null,role:null,pos:null,score:0,
+      charges:{J:0,Q:0,K:0},ai:!!s.ai,name:s.name});
+  });
+  const suits=shuffle(SUITS.slice());
+  G.players.forEach((p,i)=>{
+    p.suit=suits[i];
+    if(p.ai){p.role=RANKS[ri(3)];p.charges[p.role]+=cfg.charges}
+  });
+  buildMap();
+  const free=shuffle([...G.tiles.keys()]);
+  let k=0;
+  for(const p of G.players)if(p.ai)p.pos=free[k++].split(',').map(Number);
+  pushLog(`联机开局：${G.players.length} 人 · ${cfg.rows}×${cfg.cols} 地图。`);
+  return G;
+}
+function freeSpawn(){
+  const used=new Set(G.players.filter(p=>p.pos).map(p=>key(p.pos)));
+  const pool=[...G.tiles.keys()].filter(k=>!used.has(k));
+  return pool.length?pool[ri(pool.length)].split(',').map(Number):null;
+}
+async function hostStart(){
+  if(!NET.isHost)return;
+  const humans=NET.members.filter(m=>m.user_id);
+  const notReady=humans.filter(m=>!m.is_host&&!m.ready);
+  if(notReady.length)return netMsg('还有玩家未准备：'+notReady.map(m=>m.name).join('、'));
+  const cfg={players:Math.max(2,Math.min(4,+NET.cfg.players||4)),level:NET.cfg.level||'easy',
+    variant:NET.cfg.variant||'v2',rows:+NET.cfg.rows||8,cols:+NET.cfg.cols||8,
+    numMax:+NET.cfg.numMax||10,rounds:+NET.cfg.rounds||30,same:+NET.cfg.same||0,
+    diff:+NET.cfg.diff||0,charges:+NET.cfg.charges||0,seed:NET.cfg.seed||''};
+  const seats=[];
+  for(let i=0;i<cfg.players;i++){
+    const m=NET.members.find(x=>x.seat===i);
+    seats.push({id:i,name:m?m.name:'人机'+i,ai:!m});
+  }
+  NET.pending={};
+  NET.isHost=true;NET.online=true;
+  buildGame(cfg,seats);
+  const st=packState();
+  await sb.from('rooms').update({status:'playing',state:st}).eq('code',NET.room);
+  broadcastState(st);
+  $n('onlineScreen').classList.add('hidden');
+  netSetupStep();
+}
+function netSetupStage(){
+  if(G.players.some(p=>!p.role))return'role';
+  if(G.players.some(p=>!p.pos))return'spawn';
+  return'';
+}
+function netSetupStep(){
+  const stage=netSetupStage();
+  if(!stage){
+    G.phase='plan';
+    pushLog('全员就位，开始第一轮。');
+    hostKick();
+    return;
+  }
+  G.phase='setup';
+  NET.setupStage=stage;
+  NET.deadline=Date.now()+SETUP_MS;
+  clearTimeout(NET.setupT);
+  broadcastState(packState());
+  sb.from('rooms').update({state:packState()}).eq('code',NET.room);
+  NET.setupT=setTimeout(()=>hostSetupTimeout(stage),SETUP_MS+400);
+  netLocalSetupUI();
+}
+function hostSetupTimeout(stage){
+  if(!G||G.phase!=='setup')return;
+  if(stage==='role'){
+    for(const p of G.players)if(!p.role){p.role=RANKS[ri(3)];p.charges[p.role]+=G.cfg.charges}
+  }else{
+    for(const p of G.players)if(!p.pos)p.pos=freeSpawn();
+  }
+  netSetupStep();
+}
+function netLocalSetupUI(){
+  const me=G.players[NET.seat];
+  if(!me)return;
+  $n('onlineScreen').classList.add('hidden');
+  $n('startScreen').classList.add('hidden');
+  if(!me.role){render();showRole(me.suit);startCountdown();return}
+  if(!me.pos){G.phase='spawn';render();startCountdown();return}
+  G.phase='setup';render();startCountdown();
+}
+function hostSetup(msg){
+  if(!G||G.phase==='plan'||G.phase==='end')return;
+  const p=G.players[msg.seat];
+  if(!p||p.ai)return;
+  if(msg.kind==='role'&&!p.role&&RANKS.includes(msg.rank)){
+    p.role=msg.rank;
+    p.charges[msg.rank]+=G.cfg.charges;
+  }else if(msg.kind==='spawn'&&!p.pos&&NET.setupStage==='spawn'){
+    const pos=msg.pos;
+    if(!G.tiles.has(key(pos)))return;
+    if(G.players.some(o=>o.id!==p.id&&o.pos&&key(o.pos)===key(pos)))return;
+    p.pos=pos;
+  }else return;
+  broadcastState(packState());
+  if(msg.seat===NET.seat)netLocalSetupUI();
+  const stage=netSetupStage();
+  if(!stage||stage!==NET.setupStage){
+    clearTimeout(NET.setupT);
+    netSetupStep();
+  }
+}
+function hostKick(){
+  clearTimeout(NET.autoT);
+  NET.deadline=Date.now()+ROUND_MS;
+  const st=packState();
+  sb.from('rooms').update({state:st,status:'playing'}).eq('code',NET.room);
+  broadcastState(st);
+  NET.autoT=setTimeout(()=>{if(G&&G.phase==='plan')hostResolve()},ROUND_MS+400);
+  NET.submitted=false;NET.pending={};
+  ui.cat=null;ui.pending=null;ui.targets.clear();
+  render();
+}
+NET.submit=function(a){
+  NET.submitted=true;
+  const payload={seat:NET.seat,round:G.round,action:a};
+  if(NET.isHost){NET.pending[NET.seat]=payload;hostCheck()}
+  else NET.ch.send({type:'broadcast',event:'submit',payload});
+};
+function hostReceive(p){
+  if(!G||p.round!==G.round)return;
+  NET.pending[p.seat]=p;
+  hostCheck();
+}
+function hostCheck(){
+  const humans=G.players.filter(p=>!p.ai).map(p=>p.id);
+  if(humans.length&&humans.every(id=>NET.pending[id]))hostResolve();
+}
+function hostResolve(){
+  const sub={};
+  for(const p of G.players){
+    const pend=NET.pending[p.id];
+    sub[p.id]=pend?pend.action:(p.ai?aiAction(p):{type:'wait'});
+  }
+  NET.pending={};
+  const base=G.players.map(p=>p.score);
+  G.order=shuffle(G.players.map(p=>p.id)).sort((a,b)=>base[a]-base[b]);
+  const lines=[`—— 第 ${G.round+1} 轮结算（顺序 ${G.order.map(i=>G.players[i].name).join(' → ')}）——`];
+  G.submitted=sub;
+  for(const id of G.order)lines.push(...resolveOne(id));
+  pushLog(...lines);
+  G.submitted={};G.round++;ui.turn=-1;
+  if(G.round>=G.cfg.rounds)G.phase='end';
+  if(G.phase==='end'){
+    const st=packState();
+    sb.from('rooms').update({state:st,status:'ended'}).eq('code',NET.room);
+    broadcastState(st);
+    NET.submitted=false;
+    render();
+    return;
+  }
+  hostKick();
+}
+const renderBarSolo=renderBar;
+let cdTimer=null;
+function startCountdown(){
+  clearInterval(cdTimer);
+  cdTimer=setInterval(()=>{
+    const left=Math.max(0,Math.ceil((NET.deadline-Date.now())/1000));
+    const el=document.getElementById('netCountdown');
+    if(el)el.textContent='⏱ '+left+'s';
+    const info=document.getElementById('roleInfo');
+    if(info&&G&&G.phase!=='plan'&&NET.online){
+      const me=G.players[NET.seat];
+      if(me&&!me.role)info.textContent=`选择你的角色牌 · 剩余 ${left}s（超时自动随机）`;
+    }
+    if(!NET.deadline||!G)clearInterval(cdTimer);
+  },250);
+}
+renderBar=function(){
+  if(window.NET&&NET.online&&G){
+    if(G.phase==='plan'){
+      if(NET.submitted){
+        $('actionBar').innerHTML='<span class="hint">已提交，等待其他玩家… <b id="netCountdown"></b></span>';
+      }else{
+        renderBarSolo();
+        $('actionBar').insertAdjacentHTML('afterbegin','<span class="hint" id="netCountdown" style="margin-right:10px"></span>');
+      }
+      startCountdown();
+      return;
+    }
+    if(G.phase==='spawn'){
+      renderBarSolo();
+      $('actionBar').insertAdjacentHTML('afterbegin','<span class="hint" id="netCountdown" style="margin-right:10px"></span>');
+      startCountdown();
+      return;
+    }
+    if(G.phase==='setup'){
+      $('actionBar').innerHTML='<span class="hint">等待其他玩家… <b id="netCountdown"></b></span>';
+      startCountdown();
+      return;
+    }
+  }
+  renderBarSolo();
+};
+async function netLeave(){
+  if(NET.room){
+    try{
+      if(NET.isHost)await sb.from('rooms').delete().eq('code',NET.room);
+      else await sb.from('members').delete().eq('room_code',NET.room).eq('user_id',NET.user);
+    }catch(e){}
+  }
+  if(NET.ch){await sb.removeChannel(NET.ch);NET.ch=null}
+  NET.online=false;NET.isHost=false;NET.room=null;NET.submitted=false;NET.pending={};
+  $n('netLobby').classList.add('hidden');
+  $n('netJoin').classList.remove('hidden');
+  $n('onlineScreen').classList.add('hidden');
+  $n('startScreen').classList.remove('hidden');
+}
+$('btnOnline').onclick=async()=>{
+  $n('onlineScreen').classList.remove('hidden');
+  $n('startScreen').classList.add('hidden');
+  try{
+    await netInit();
+    netMsg('');
+    if(!$n('netName').value)$n('netName').focus();
+  }catch(e){netMsg('登录失败：'+e.message)}
+};
+$n('btnCreate').onclick=()=>netCreate().catch(e=>netMsg(e.message));
+$n('btnJoin').onclick=()=>netJoinRoom().catch(e=>netMsg(e.message));
+$n('btnReady').onclick=()=>netToggleReady().catch(e=>netMsg(e.message));
+$n('btnSaveCfg').onclick=()=>netSaveCfg().catch(e=>netMsg(e.message));
+$n('btnNetStart').onclick=()=>hostStart().catch(e=>netMsg(e.message));
+$n('btnLeave').onclick=()=>netLeave().catch(e=>netMsg(e.message));
+$n('btnCopyCode').onclick=()=>netCopyCode();
+try{$n('netName').value=localStorage.getItem('bl_name')||''}catch(e){}
+$n('btnNetBack').onclick=()=>{
+  if(NET.room)return netLeave();
+  $n('onlineScreen').classList.add('hidden');
+  $n('startScreen').classList.remove('hidden');
+};
 </script>
 </body></html>
