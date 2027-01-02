@@ -1061,7 +1061,7 @@ async function refreshLobby(){
   }).join('')||'<div>暂无成员</div>';
   const c=NET.cfg;
   fillLobbyCfg(c);
-  $n('btnReady').textContent=me&&me.ready?'取消准备':'准备';
+  $n('btnReady').textContent=me&&me.ready?'取消准备':'点击准备';
   $n('btnReady').disabled=false;
   $n('btnSaveCfg').disabled=false;
   $n('btnNetStart').disabled=!NET.isHost;
