@@ -236,9 +236,9 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
         <label class="field"><b>同花倍率</b><input id="nSame" type="number" min="0" max="10" value="1"></label>
         <label class="field"><b>异花倍率</b><input id="nDiff" type="number" min="0" max="10" value="0"></label>
       </div>
-      <div class="grid2" style="margin-top:10px">
-        <label class="field"><b>技能次数</b><input id="nCharges" type="number" min="0" max="10" value="2"></label>
-        <label class="field"><b>保存</b><span style="display:flex;gap:8px"><button id="btnSaveCfg">保存设置</button></span></label>
+      <div style="margin-top:10px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <label class="field" style="flex:0 0 auto"><b>技能次数</b><input id="nCharges" type="number" min="0" max="10" value="2" style="width:76px"></label>
+        <label class="field" style="flex:0 0 auto"><b>保存</b><button id="btnSaveCfg">保存设置</button></label>
       </div>
       <div id="netMsg" class="hint" style="margin-top:10px;color:#ad3a34"></div>
       <div class="start-actions" style="margin-top:14px">
@@ -270,9 +270,9 @@ const RANKS=['J','Q','K'];
 const RVAL={J:0,Q:0,K:0};
 const SKILLDESC={J:'直线冲刺两格',Q:'转角移动两格',K:'跳过障碍落无主地'};
 const LEVELS={
-  easy:{name:'简单',greedy:.6,noise:18,distW:0,chargeW:10},
-  normal:{name:'普通',greedy:.76,noise:1.2,distW:2.8,chargeW:2.5,perfectDist:1},
-  hard:{name:'困难',greedy:1,noise:1.5,distW:3.5,chargeW:4,perfectDist:1,goalW:1,charW:3,deferW:.5,blockW:3}
+  easy:{name:'简单',greedy:.34,noise:18,distW:0,chargeW:10},
+  normal:{name:'普通',greedy:.68,noise:1.2,distW:2.8,chargeW:2.5,perfectDist:1},
+  hard:{name:'困难',greedy:1,noise:1.5,distW:6,chargeW:2,perfectDist:1,goalW:1,charW:3,deferW:.5}
 };
 /* 卡面图片接口：把图片放到 assets/cards/ 下即自动启用。
    back.png、spades-1..N.png、spades-J.png / hearts-Q.png 等；缺失的文件自动回退到文字牌面。 */
@@ -782,7 +782,7 @@ function canExploreAt(p,pos){
   const t=G.tiles.get(key(pos));
   return !!t&&t.claimedBy===null&&!t.explorers.has(p.id);
 }
-let gk=null,bk=null;
+let gk=null;
 function goalInfo(p){
   if(!gk||gk.gm!==G||gk.r!==G.round||gk.id!==p.id){
     let gp=null,bv=0;
@@ -808,61 +808,6 @@ function goalInfo(p){
     gk={gm:G,r:G.round,id:p.id,f,gp,v:bv};
   }
   return gk;
-}
-function blockTarget(p){
-  let best=null,bs=Infinity;
-  for(const o of G.players){
-    if(o.id!==p.id&&o.score>p.score&&o.score<bs){bs=o.score;best=o}
-  }
-  return best;
-}
-function blockFields(p,opp){
-  if(!bk||bk.gm!==G||bk.r!==G.round||bk.id!==p.id||bk.oid!==opp.id){
-    let path=null;
-    if(!(opp.pos&&canExploreAt(opp,opp.pos))){
-      const d1=new Map();d1.set(key(opp.pos),0);
-      let layer=[opp.pos],target=null;
-      while(layer.length&&!target){
-        const nx=[];
-        for(const pos of layer){
-          const d0=d1.get(key(pos));
-          for(const q of neighbors(pos)){
-            const k=key(q);
-            if(d1.has(k))continue;
-            d1.set(k,d0+1);
-            if(canExploreAt(opp,q)){target=q;break}
-            nx.push(q);
-          }
-          if(target)break;
-        }
-        layer=nx;
-      }
-      if(target){
-        const d2=new Map();d2.set(key(target),0);
-        let lay2=[target];
-        while(lay2.length){
-          const nx=[];
-          for(const pos of lay2){
-            const d0=d2.get(key(pos));
-            for(const q of neighbors(pos)){
-              const k=key(q);
-              if(d2.has(k))continue;
-              d2.set(k,d0+1);nx.push(q);
-            }
-          }
-          lay2=nx;
-        }
-        const dt=d1.get(key(target));
-        path=new Set();
-        for(const [k,dv] of d1){
-          const other=d2.get(k);
-          if(other!==undefined&&dv+other===dt)path.add(k);
-        }
-      }
-    }
-    bk={gm:G,r:G.round,id:p.id,oid:opp.id,path};
-  }
-  return bk;
 }
 function scoreAction(p,a,lv){
   if(a.type==='explore'){
@@ -911,13 +856,6 @@ function scoreAction(p,a,lv){
     }
   }
   s-=d*lv.distW;
-  if(lv.blockW){
-    const opp=blockTarget(p);
-    if(opp){
-      const bf=blockFields(p,opp);
-      if(bf.path&&bf.path.has(key(a.to)))s+=lv.blockW;
-    }
-  }
   if(a.type==='skill_move')s-=lv.chargeW;
   return s;
 }
