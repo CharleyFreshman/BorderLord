@@ -138,7 +138,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
         <li><b>J 直线冲刺</b>：朝一个方向前进两格，路径上不能有玩家或空格。</li>
         <li><b>Q 直角转向</b>：朝一个方向前进一格后转 90° 再走一格，路径上不能有玩家或空格。</li>
         <li><b>K 连续跳跃</b>：跳过前方连续的玩家、空格和已占领土地（至少一格），落在第一块无人土地上。</li>
-        <li>技能移动占一次行动；落地格若本人未开荒过，则自动开荒结算。</li>
+        <li>技能移动占一次行动；落地格若未开荒过，则自动开荒结算。</li>
       </ul>
     </section>
   </aside>
@@ -160,7 +160,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
           <li><b>开荒</b>：翻开脚下土地。同花色按同花倍率得分并占领；异花色按异花倍率得分，土地保留。</li>
           <li><b>占领</b>：已被占领的土地他人无法再得分；开荒到自己花色的人物牌，额外获得技能次数。</li>
           <li><b>技能</b>：开局的角色牌自带技能次数，只在使用成功时扣除。</li>
-          <li><b>结算顺序</b>：按本轮开始时的积分从低到高顺序结算，同分随机。</li>
+          <li><b>结算顺序</b>：移动与技能移动同回合同时生效、互不阻挡（可同格共存）；开荒与占领按本轮开始时积分从低到高结算，同分随机。</li>
         </ul>
       </section>
       <section class="panel">
@@ -631,18 +631,11 @@ function submitHuman(){
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&G&&G.phase==='plan'&&ui.pending)submitHuman()});
 
 /* ---------- 结算 ---------- */
-function startResolve(){
-  const base=G.players.map(p=>p.score);
-  G.order=shuffle(G.players.map(p=>p.id)).sort((a,b)=>base[a]-base[b]);
-  const lines=[`—— 第 ${G.round+1} 轮结算（顺序 ${G.order.map(i=>G.players[i].name).join(' → ')}）——`];
-  for(const id of G.order)lines.push(...resolveOne(id));
-  pushLog(...lines);
-  endRound();
-}
-function resolveOne(id){
+/* 阶段一：同时结算所有移动与技能移动 —— 一律按提交时状态生效，绝不失败、可同格共存 */
+function applyMoves(id){
   const p=G.players[id],a=G.submitted[id];
   ui.turn=id;
-  if(!a||a.type==='wait')return[`${p.name} 待机。`];
+  if(!a)return[];
   if(a.type==='move'){
     p.pos=a.to;
     return[`${p.name} 移动至第 ${a.to[0]+1} 行第 ${a.to[1]+1} 列。`];
@@ -651,42 +644,49 @@ function resolveOne(id){
     p.charges[a.skill]--;
     p.pos=a.path[a.path.length-1];ui.flash=key(p.pos);
     setTimeout(()=>{ui.flash=null;if(G)renderBoard()},620);
-    const out=[`${p.name} 使用 ${a.skill} 技能移动至第 ${p.pos[0]+1} 行第 ${p.pos[1]+1} 列，剩余 ${p.charges[a.skill]} 次。`];
-    const t=G.tiles.get(key(p.pos));
-    if(t&&t.claimedBy===null&&!t.explorers.has(id)){
-      t.explorers.add(id);
-      if(G.cfg.variant!=='face_up')t.revealed=true;
-      const match=t.suit===p.suit,mult=match?G.cfg.same:G.cfg.diff,pts=(t.rank?RVAL[t.rank]:t.value)*mult;
-      p.score+=pts;
-      const face=`${t.rank||t.value}${SYM[t.suit]}`;
-      if(!match){out.push(`${p.name} 落地自动开荒 ${face}，异花色，得 ${pts} 分。`);return out}
-      t.claimedBy=id;
-      if(t.rank){
-        p.charges[t.rank]+=G.cfg.charges;
-        out.push(`${p.name} 落地自动开荒 ${face}，同花人物牌 ${pts} 分并占领，获得 ${G.cfg.charges} 次 ${t.rank} 技能。`);
-      }else out.push(`${p.name} 落地自动开荒 ${face}，同花色 ${pts} 分并占领。`);
-    }
-    return out;
+    return[`${p.name} 使用 ${a.skill} 技能移动至第 ${p.pos[0]+1} 行第 ${p.pos[1]+1} 列，剩余 ${p.charges[a.skill]} 次。`];
   }
-  if(a.type==='explore'){
-    const t=G.tiles.get(key(p.pos));
-    if(!t||t.claimedBy!==null||t.explorers.has(id))return[`${p.name} 开荒失败。`];
-    t.explorers.add(id);
-    if(G.cfg.variant!=='face_up')t.revealed=true;
-    ui.flash=key(p.pos);
-    setTimeout(()=>{ui.flash=null;if(G)renderBoard()},620);
-    const match=t.suit===p.suit,mult=match?G.cfg.same:G.cfg.diff,pts=(t.rank?RVAL[t.rank]:t.value)*mult;
-    p.score+=pts;
-    const face=`${t.rank||t.value}${SYM[t.suit]}`;
-    if(!match)return[`${p.name} 翻开 ${face}，异花色，得 ${pts} 分。`];
-    t.claimedBy=id;
-    if(t.rank){
-      p.charges[t.rank]+=G.cfg.charges;
-      return[`${p.name} 翻开 ${face}，同花人物牌 ${pts} 分并占领，获得 ${G.cfg.charges} 次 ${t.rank} 技能。`];
-    }
-    return[`${p.name} 翻开 ${face}，同花色 ${pts} 分并占领。`];
+  return[];
+}
+/* 阶段二：按分数升序结算开荒与占领（技能落地自动开荒也在此阶段） */
+function applyExplore(id){
+  const p=G.players[id],a=G.submitted[id];
+  if(!a||a.type==='wait')return[`${p.name} 待机，本轮未行动。`];
+  const auto=a.type==='skill_move';
+  if(a.type!=='explore'&&!auto)return[];
+  const t=G.tiles.get(key(p.pos));
+  if(!t||t.claimedBy!==null||t.explorers.has(id)){
+    return auto?[]:[`${p.name} 开荒失败（该地已被占领或本人已开荒过）。`];
   }
-  return[`${p.name} 行动无效。`];
+  t.explorers.add(id);
+  if(G.cfg.variant!=='face_up')t.revealed=true;
+  ui.flash=key(p.pos);
+  setTimeout(()=>{ui.flash=null;if(G)renderBoard()},620);
+  const match=t.suit===p.suit,mult=match?G.cfg.same:G.cfg.diff,pts=(t.rank?RVAL[t.rank]:t.value)*mult;
+  p.score+=pts;
+  const face=`${t.rank||t.value}${SYM[t.suit]}`,pre=auto?'落地自动开荒':'翻开';
+  if(!match)return[`${p.name} ${pre} ${face}，异花色，得 ${pts} 分。`];
+  t.claimedBy=id;
+  if(t.rank){
+    p.charges[t.rank]+=G.cfg.charges;
+    return[`${p.name} ${pre} ${face}，同花人物牌 ${pts} 分并占领，获得 ${G.cfg.charges} 次 ${t.rank} 技能。`];
+  }
+  return[`${p.name} ${pre} ${face}，同花色 ${pts} 分并占领。`];
+}
+function resolveRoundLines(){
+  const base=G.players.map(p=>p.score);
+  G.order=shuffle(G.players.map(p=>p.id)).sort((a,b)=>base[a]-base[b]);
+  const lines=[`—— 第 ${G.round+1} 轮结算（同分随机，顺序 ${G.order.map(i=>G.players[i].name).join(' → ')}）——`];
+  for(const id of G.order)lines.push(...applyMoves(id));
+  for(const id of G.order)lines.push(...applyExplore(id));
+  return lines;
+}
+function startResolve(){
+  pushLog(...resolveRoundLines());
+  endRound();
+}
+function resolveOne(id){
+  return [...applyMoves(id),...applyExplore(id)];
 }
 function endRound(){
   G.submitted={};ui.turn=-1;ui.cat=null;ui.pending=null;ui.targets.clear();
@@ -1259,12 +1259,8 @@ function hostResolve(){
     sub[p.id]=pend?pend.action:(p.ai?aiAction(p):{type:'wait'});
   }
   NET.pending={};
-  const base=G.players.map(p=>p.score);
-  G.order=shuffle(G.players.map(p=>p.id)).sort((a,b)=>base[a]-base[b]);
-  const lines=[`—— 第 ${G.round+1} 轮结算（顺序 ${G.order.map(i=>G.players[i].name).join(' → ')}）——`];
   G.submitted=sub;
-  for(const id of G.order)lines.push(...resolveOne(id));
-  pushLog(...lines);
+  pushLog(...resolveRoundLines());
   G.submitted={};G.round++;ui.turn=-1;
   if(G.round>=G.cfg.rounds)G.phase='end';
   if(G.phase==='end'){

@@ -199,6 +199,8 @@ class Game:
         if self.config.score_order_resolution:
             self.rng.shuffle(order); order.sort(key=lambda i:start_scores[i])
         events=[]
+        # 阶段一：同时结算所有移动与技能移动 —— 按提交时状态生效，绝不因他人占位而失败
+        pending_auto=[]
         for i in order:
             action=submitted[i]; kind=action.get("type"); player=self.players[i]
             if kind=="move":
@@ -216,56 +218,52 @@ class Game:
                 player.skill_charges[rank]-=1
                 old=player.position; player.position=path[-1]
                 events.append({"player":i,"type":"skill_moved","skill":rank,"from":old,"path":path,"to":player.position,"remaining":player.skill_charges[rank]})
-                # 技能落地自动开荒：该格未被占领且本人未开荒过时自动翻开结算
-                tile=self.tiles.get(player.position)
-                if tile is not None and tile.claimed_by is None and i not in tile.explorers:
-                    tile.explorers.add(i)
-                    if self.config.reveal_on_explore: tile.revealed=True
-                    match=tile.suit==player.suit
-                    face_value=tile.value if tile.value is not None else self.config.character_rank_values[tile.rank]
-                    multiplier=self.config.same_suit_multiplier if match else self.config.different_suit_multiplier
-                    points=face_value*multiplier
-                    player.score+=points
-                    if match:
-                        if self.config.matching_land_claimed: tile.claimed_by=i
-                        if tile.is_character:
-                            gained=self.config.skill_charges
-                            player.skill_charges[tile.rank]+=gained
-                        else: gained=0
-                        events.append({"player":i,"type":"auto_match","at":player.position,"suit":tile.suit,"value":face_value,"rank":tile.rank,"points":points,"claimed":tile.claimed_by is not None,"skill_gained":tile.rank if tile.is_character else None,"charges_gained":gained})
-                    else:
-                        if not self.config.mismatch_land_remains: tile.claimed_by=i
-                        events.append({"player":i,"type":"auto_mismatch","at":player.position,"suit":tile.suit,"value":face_value,"rank":tile.rank,"points":points,"claimed":tile.claimed_by is not None})
-            elif kind=="explore":
+                pending_auto.append(i)
+            elif kind in ("explore","wait"):
+                pass
+            else: events.append({"player":i,"type":"action_failed","reason":"unknown_action"})
+        # 阶段二：按分数升序结算开荒（含技能落地自动开荒）与占领
+        for i in order:
+            action=submitted[i]; kind=action.get("type"); player=self.players[i]
+            if kind=="explore":
                 target=tuple(action.get("to",player.position))
                 if target!=player.position or target not in self.tiles:
                     events.append({"player":i,"type":"explore_failed","reason":"must_explore_current_land"}); continue
-                tile=self.tiles[target]
-                if tile.claimed_by is not None:
-                    events.append({"player":i,"type":"explore_failed","reason":"claimed"}); continue
-                if self.config.per_player_attempt_once and i in tile.explorers:
-                    events.append({"player":i,"type":"explore_failed","reason":"already_tried"}); continue
-                tile.explorers.add(i)
-                if self.config.reveal_on_explore: tile.revealed=True
-                match=tile.suit==player.suit
-                face_value=tile.value if tile.value is not None else self.config.character_rank_values[tile.rank]
-                multiplier=self.config.same_suit_multiplier if match else self.config.different_suit_multiplier
-                points=face_value*multiplier
-                player.score+=points
-                if match:
-                    if self.config.matching_land_claimed: tile.claimed_by=i
-                    if tile.is_character:
-                        gained=self.config.skill_charges
-                        player.skill_charges[tile.rank]+=gained
-                    else: gained=0
-                    events.append({"player":i,"type":"match","at":target,"suit":tile.suit,"value":face_value,"rank":tile.rank,"points":points,"claimed":tile.claimed_by is not None,"skill_gained":tile.rank if tile.is_character else None,"charges_gained":gained})
-                else:
-                    if not self.config.mismatch_land_remains: tile.claimed_by=i
-                    events.append({"player":i,"type":"mismatch","at":target,"suit":tile.suit,"value":face_value,"rank":tile.rank,"points":points,"claimed":tile.claimed_by is not None})
-            else: events.append({"player":i,"type":"action_failed","reason":"unknown_action"})
+                self._explore(i, target, events, auto=False)
+            elif kind=="skill_move" and i in pending_auto:
+                self._explore(i, player.position, events, auto=True)
         self.round_no+=1
         self.log.append({"round":self.round_no,"order":order,"events":events,"scores":[p.score for p in self.players]})
         return events
+
+    def _explore(self, i, target, events, auto=False):
+        """开荒结算；auto=True 表示技能落地自动开荒，失败时不记事件。"""
+        player=self.players[i]
+        tile=self.tiles[target]
+        if tile.claimed_by is not None:
+            if not auto: events.append({"player":i,"type":"explore_failed","reason":"claimed"})
+            return
+        if self.config.per_player_attempt_once and i in tile.explorers:
+            if not auto: events.append({"player":i,"type":"explore_failed","reason":"already_tried"})
+            return
+        tag="auto_" if auto else ""
+        tile.explorers.add(i)
+        if self.config.reveal_on_explore: tile.revealed=True
+        match=tile.suit==player.suit
+        face_value=tile.value if tile.value is not None else self.config.character_rank_values[tile.rank]
+        multiplier=self.config.same_suit_multiplier if match else self.config.different_suit_multiplier
+        points=face_value*multiplier
+        player.score+=points
+        if match:
+            if self.config.matching_land_claimed: tile.claimed_by=i
+            if tile.is_character:
+                gained=self.config.skill_charges
+                player.skill_charges[tile.rank]+=gained
+            else: gained=0
+            events.append({"player":i,"type":tag+"match","at":target,"suit":tile.suit,"value":face_value,"rank":tile.rank,"points":points,"claimed":tile.claimed_by is not None,"skill_gained":tile.rank if tile.is_character else None,"charges_gained":gained})
+        else:
+            if not self.config.mismatch_land_remains: tile.claimed_by=i
+            events.append({"player":i,"type":tag+"mismatch","at":target,"suit":tile.suit,"value":face_value,"rank":tile.rank,"points":points,"claimed":tile.claimed_by is not None})
 
     def snapshot(self):
         return {"config":self.config.__dict__,"round":self.round_no,
