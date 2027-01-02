@@ -323,9 +323,9 @@ $('btnBack').onclick=()=>{
   if(!G)return;
   const me=myPlayer();
   if(me&&me.out)return;
-  if(confirm('确定认输？认输后本局不再行动，只观看其他人打到结束。'))surrender();
+  if(confirm('确定认输？'))surrender();
 };
-$('btnRestart').onclick=()=>{if(!G)return;if(confirm('重新开始一局？将使用当前设置。'))startGame()};
+$('btnRestart').onclick=()=>{if(!G)return;if(confirm('重新开始？'))startGame()};
 updateHint();
 
 function startGame(){
