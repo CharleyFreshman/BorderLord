@@ -116,7 +116,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
   <div class="chips">
     <span class="chip" id="chipRound">尚未开始</span>
     <span class="chip" id="chipMode">—</span>
-    <button class="chipbtn" id="btnBack" disabled>返回</button>
+    <button class="chipbtn" id="btnBack" disabled>认输观战</button>
     <button class="chipbtn" id="btnRestart" disabled>重新开始</button>
   </div>
 </header>
@@ -257,7 +257,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
   <div class="start">
     <div class="hero"><div class="tag">THE ESTATES ARE SETTLED</div><h2>对局结束</h2><p id="endTitle"></p></div>
     <div class="end-list" id="endList"></div>
-    <div class="start-actions"><button id="btnReview">认输观战</button><button class="primary" id="btnAgain">重新开始</button></div>
+    <div class="start-actions"><button id="btnReview">返回棋盘</button><button class="primary" id="btnAgain">重新开始</button></div>
   </div>
 </div>
 
@@ -319,7 +319,12 @@ function backToStart(){
 }
 $('btnAgain').onclick=backToStart;
 $('btnReview').onclick=()=>$('endScreen').classList.add('hidden');
-$('btnBack').onclick=()=>{if(!G)return;if(confirm('返回开始界面？当前对局进度将丢失。'))backToStart()};
+$('btnBack').onclick=()=>{
+  if(!G)return;
+  const me=myPlayer();
+  if(me&&me.out)return;
+  if(confirm('确定认输？认输后本局不再行动，只观看其他人打到结束。'))surrender();
+};
 $('btnRestart').onclick=()=>{if(!G)return;if(confirm('重新开始一局？将使用当前设置。'))startGame()};
 updateHint();
 
