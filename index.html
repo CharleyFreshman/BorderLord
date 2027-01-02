@@ -305,6 +305,26 @@ function readCfg(){
   };
 }
 function deckSize(c){return 4*c.numMax+(12-c.players)}
+/* ---------- 本地记忆上次设置 ---------- */
+const LS_CFG='bl_cfg',LS_LOBBY='bl_lobby_cfg';
+const SOLO_FORM={players:'sPlayers',level:'sLevel',variant:'sVariant',rows:'sRows',cols:'sCols',
+  numMax:'sNumMax',rounds:'sRounds',same:'sSame',diff:'sDiff',charges:'sCharges',seed:'sSeed'};
+function storeJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function loadJSON(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function applyForm(map,c){
+  if(!c)return;
+  for(const [k,id] of Object.entries(map)){
+    const el=$(id);
+    if(el&&c[k]!==undefined&&c[k]!==null&&c[k]!=='')el.value=c[k];
+  }
+}
+function saveSoloCfg(){storeJSON(LS_CFG,readCfg())}
+function restoreSoloCfg(){applyForm(SOLO_FORM,loadJSON(LS_CFG))}
+function saveLobbyCfg(){
+  if(!$n('nPlayers'))return;
+  storeJSON(LS_LOBBY,readLobbyCfg());
+}
+function restoreLobbyCfg(){fillLobbyCfg(loadJSON(LS_LOBBY)||{})}
 function updateHint(){
   const c=readCfg(),n=deckSize(c),cells=c.rows*c.cols;
   $('deckHint').textContent=`土地 ${n} 张（数字 ${4*c.numMax} + 人物 ${12-c.players}），地图 ${cells} 格${n>cells?' —— 放不下！':''}`;
@@ -342,6 +362,7 @@ $('btnRestart').onclick=()=>{
     return;
   backToStart();
 };
+restoreSoloCfg();
 updateHint();
 
 function startGame(){
@@ -350,6 +371,7 @@ function startGame(){
   if(c.numMax<1||c.numMax>10)return alert('数字上限需在 1~10');
   if(c.rounds<1)return alert('回合上限需大于 0');
   if(c.same<0||c.diff<0||c.charges<0)return alert('倍率与技能次数不能为负');
+  saveSoloCfg();
   RND=c.seed?mulberry32(hashSeed(c.seed)):Math.random;
   G={cfg:c,players:[],tiles:new Map(),round:0,phase:'role',submitted:{},order:[],log:[]};
   for(let i=0;i<c.players;i++)G.players.push({id:i,suit:null,role:null,pos:null,score:0,charges:{J:0,Q:0,K:0},ai:i>0,name:i?'':'你',out:false});
@@ -974,7 +996,8 @@ async function netCreate(){
   await netInit();
   NET.name=inputName();
   const code=randCode();
-  const settings=normCfg(readCfg());
+  const settings=normCfg(readLobbyCfg());
+  saveLobbyCfg();
   const {error}=await sb.from('rooms').insert({code,host_id:NET.user,settings});
   if(error)return netMsg('创建失败：'+error.message);
   const {error:e2}=await sb.from('members').insert({room_code:code,seat:0,user_id:NET.user,name:NET.name,is_host:true,ready:true});
@@ -1064,6 +1087,7 @@ async function netSaveCfg(){
   if(!changed.length)return netMsg('设置没有变化');
   const {error}=await sb.from('rooms').update({settings}).eq('code',NET.room);
   if(error)return netMsg('保存失败：'+error.message);
+  saveLobbyCfg();
   const who=NET.name||'某位玩家';
   if(NET.ch)NET.ch.send({type:'broadcast',event:'notice',payload:{text:`${who} 修改了：${changed.join('、')}`}});
   netMsg(`已保存：${changed.join('、')}`);
@@ -1127,6 +1151,7 @@ function freeSpawn(){
 }
 async function hostStart(){
   if(!NET.isHost)return;
+  saveLobbyCfg();
   const humans=NET.members.filter(m=>m.user_id);
   const notReady=humans.filter(m=>!m.is_host&&!m.ready);
   if(notReady.length)return netMsg('还有玩家未准备：'+notReady.map(m=>m.name).join('、'));
@@ -1403,6 +1428,7 @@ try{
   $n('netName').value=localStorage.getItem('bl_name')||'';
   $n('netCode').value=localStorage.getItem('bl_room')||'';
 }catch(e){}
+restoreLobbyCfg();
 $n('btnNetBack').onclick=()=>{
   if(NET.room)return netLeave();
   $n('onlineScreen').classList.add('hidden');
