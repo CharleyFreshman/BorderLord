@@ -116,8 +116,8 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
   <div class="chips">
     <span class="chip" id="chipRound">尚未开始</span>
     <span class="chip" id="chipMode">—</span>
-    <button class="chipbtn" id="btnBack" disabled>认输观战</button>
-    <button class="chipbtn" id="btnRestart" disabled>重新开始</button>
+    <button class="chipbtn" id="btnBack" disabled>认输</button>
+    <button class="chipbtn" id="btnRestart" disabled>返回</button>
   </div>
 </header>
 
@@ -243,6 +243,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
       </div>
       <div id="netMsg" class="hint" style="margin-top:10px;color:#ad3a34"></div>
       <div class="start-actions" style="margin-top:14px">
+        <button id="btnNetResume" style="display:none">进入对局中</button>
         <button class="primary" id="btnNetStart">开始游戏</button>
         <button id="btnLeave">离开房间</button>
       </div>
@@ -312,7 +313,11 @@ function updateHint(){
 ['sPlayers','sRows','sCols','sNumMax'].forEach(id=>$(id).oninput=updateHint);
 $('sVariant').onchange=()=>{const v=$('sVariant').value;const m=v==='v4'?[2,1]:[1,0];$('sSame').value=m[0];$('sDiff').value=m[1]};
 $('btnStart').onclick=startGame;
-function syncTopButtons(){const on=!!G;$('btnBack').disabled=!on;$('btnRestart').disabled=!on}
+function syncTopButtons(){
+  const on=!!G,me=on?myPlayer():null,online=!!(window.NET&&NET.online);
+  $('btnBack').disabled=!(on&&me&&!me.out&&G.phase!=='end');
+  $('btnRestart').disabled=!(on&&(!online||(me&&me.out)||G.phase==='end'));
+}
 function backToStart(){
   $('endScreen').classList.add('hidden');$('roleScreen').classList.add('hidden');
   $('startScreen').classList.remove('hidden');G=null;syncTopButtons();
@@ -325,7 +330,18 @@ $('btnBack').onclick=()=>{
   if(me&&me.out)return;
   if(confirm('确定认输？'))surrender();
 };
-$('btnRestart').onclick=()=>{if(!G)return;if(confirm('重新开始？'))startGame()};
+$('btnRestart').onclick=()=>{
+  if(!G)return;
+  const me=myPlayer();
+  if(window.NET&&NET.online){
+    if(!(me&&me.out)&&G.phase!=='end')return alert('请先认输，认输后才能返回房间。');
+    netBackToLobby();
+    return;
+  }
+  if(me&&!me.out&&G.phase!=='end'&&!confirm('本局还没结束，返回开始界面？'))
+    return;
+  backToStart();
+};
 updateHint();
 
 function startGame(){
@@ -488,7 +504,7 @@ function faceHTML(t,flash){
   if(!t.revealed)return `<div class="card hidden ${flash?'flash':''}"><span class="emblem">✦</span>${art}</div>`;
   return `<div class="card ${t.rank?'char':''} ${flash?'flash':''}" style="--sc:var(--${t.suit})">${art}<span class="corner tl">${SYM[t.suit]}</span><span class="val">${t.rank||t.value}</span><span class="corner br">${SYM[t.suit]}</span></div>`;
 }
-function render(){if(!G)return;renderBoard();renderPlayers();renderBar();renderLabels();renderLog()}
+function render(){if(!G)return;renderBoard();renderPlayers();renderBar();renderLabels();renderLog();syncTopButtons()}
 function renderBoard(){
   const b=$('board'),cfg=G.cfg;
   b.style.setProperty('--cols',cfg.cols);
@@ -570,7 +586,6 @@ function renderBar(){
   const canMove=neighbors(me.pos).some(q=>!occupiedBy(q));
   const anySkill=RANKS.some(r=>me.charges[r]>0&&skillActions(me,r).length>0);
   if(!canMove&&!canExplore(me)&&!anySkill)html+='<button id="btnWait">待机</button>';
-  if(!me.out)html+='<button id="btnSurrender">认输观战</button>';
   bar.innerHTML=html;
   bar.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>selectCat(b.dataset.c));
   if($('btnConfirm'))$('btnConfirm').onclick=submitHuman;
@@ -1027,7 +1042,10 @@ async function refreshLobby(){
   $n('btnReady').disabled=false;
   $n('btnSaveCfg').disabled=false;
   $n('btnNetStart').disabled=!NET.isHost;
-  if(room.status==='playing'&&room.state&&!NET.online)netApplyState(room.state);
+  const resume=$n('btnNetResume');
+  const canResume=room.status==='playing'&&room.state&&!NET.online;
+  resume.style.display=canResume?'':'none';
+  resume.onclick=()=>{if(room.state)netApplyState(room.state)};
 }
 async function netToggleReady(){
   const me=NET.members.find(m=>m.user_id===NET.user);
@@ -1115,7 +1133,7 @@ async function hostStart(){
   const cfg={players:Math.max(2,Math.min(4,+NET.cfg.players||4)),level:NET.cfg.level||'easy',
     variant:NET.cfg.variant||'v2',rows:+NET.cfg.rows||8,cols:+NET.cfg.cols||8,
     numMax:+NET.cfg.numMax||10,rounds:+NET.cfg.rounds||30,same:+NET.cfg.same||0,
-    diff:+NET.cfg.diff||0,charges:+NET.cfg.charges||0,seed:NET.cfg.seed||''};
+    diff:+NET.cfg.diff||0,charges:+NET.cfg.charges||0,seed:''};
   const seats=[];
   for(let i=0;i<cfg.players;i++){
     const m=NET.members.find(x=>x.seat===i);
@@ -1341,6 +1359,8 @@ async function netBackToLobby(){
   $n('netLobby').classList.remove('hidden');
   $n('onlineScreen').classList.remove('hidden');
   $n('startScreen').classList.add('hidden');
+  if(NET.room)
+    await sb.from('members').update({ready:true}).eq('room_code',NET.room).eq('user_id',NET.user);
   if(NET.isHost&&NET.room){
     await sb.from('rooms').update({status:'lobby',state:null}).eq('code',NET.room);
     if(NET.ch)
