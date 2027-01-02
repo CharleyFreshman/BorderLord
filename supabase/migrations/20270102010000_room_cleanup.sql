@@ -1,5 +1,16 @@
 -- 闲置房间自动清理 + 设置共享编辑支持
 
+-- 0) 清理历史重复座位（同一用户在同一房间只保留一行），并加唯一约束
+delete from public.members a
+using public.members b
+where a.room_code = b.room_code
+  and a.user_id is not null
+  and a.user_id = b.user_id
+  and a.ctid > b.ctid;
+
+create unique index if not exists members_room_user_uniq
+  on public.members (room_code, user_id) where user_id is not null;
+
 -- 1) 任何房间成员都可以修改房间设置（不再是房主专属），但房主身份不可被他人篡改
 drop policy if exists rooms_update on public.rooms;
 create policy rooms_update on public.rooms for update using (

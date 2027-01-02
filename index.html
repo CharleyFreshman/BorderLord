@@ -331,7 +331,7 @@ function startGame(){
   if(c.same<0||c.diff<0||c.charges<0)return alert('倍率与技能次数不能为负');
   RND=c.seed?mulberry32(hashSeed(c.seed)):Math.random;
   G={cfg:c,players:[],tiles:new Map(),round:0,phase:'role',submitted:{},order:[],log:[]};
-  for(let i=0;i<c.players;i++)G.players.push({id:i,suit:null,role:null,pos:null,score:0,charges:{J:0,Q:0,K:0},ai:i>0,name:i?'':'你'});
+  for(let i=0;i<c.players;i++)G.players.push({id:i,suit:null,role:null,pos:null,score:0,charges:{J:0,Q:0,K:0},ai:i>0,name:i?'':'你',out:false});
   ui.cat=null;ui.pending=null;ui.targets.clear();ui.turn=-1;
   $('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');
   syncTopButtons();
@@ -534,7 +534,7 @@ function renderPlayers(){
     const pos=p.pos?`第 ${p.pos[0]+1} 行 ${p.pos[1]+1} 列`:'未出生';
     return `<div class="pl ${p.id===mySeat()?'you':''} ${ui.turn===p.id?'turn':''}" style="--c:var(--${p.suit||'spades'})">
       <span class="suit">${p.suit?SYM[p.suit]:'?'}</span>
-      <div><div class="pname">${p.name}${p.ai?`<span class="lv">${LEVELS[G.cfg.level].name}</span>`:''}</div>
+      <div><div class="pname">${p.name}${p.ai?`<span class="lv">${LEVELS[G.cfg.level].name}</span>`:(p.out?'<span class="lv">已认输</span>':'')}</div>
       <div class="psub">${p.role||'未选角色'} · ${pos} · 技能 ${skill}</div></div>
       <div class="pscore">${p.score}</div></div>`;
   }).join('');
@@ -565,11 +565,15 @@ function renderBar(){
   const canMove=neighbors(me.pos).some(q=>!occupiedBy(q));
   const anySkill=RANKS.some(r=>me.charges[r]>0&&skillActions(me,r).length>0);
   if(!canMove&&!canExplore(me)&&!anySkill)html+='<button id="btnWait">待机</button>';
+  if(!me.out)html+='<button id="btnSurrender">认输观战</button>';
   bar.innerHTML=html;
   bar.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>selectCat(b.dataset.c));
   if($('btnConfirm'))$('btnConfirm').onclick=submitHuman;
   if($('btnCancel'))$('btnCancel').onclick=()=>{ui.cat=null;ui.pending=null;ui.targets.clear();render()};
   if($('btnWait'))$('btnWait').onclick=()=>{ui.pending={type:'wait'};submitHuman()};
+  if($('btnSurrender'))$('btnSurrender').onclick=()=>{
+    if(confirm('确定认输？认输后本局不再行动，只观看其他人打到结束。'))surrender();
+  };
 }
 function renderLabels(){
   const c=G.cfg;
@@ -950,6 +954,7 @@ async function netJoinRoom(){
   const {data:room,error}=await sb.from('rooms').select('*').eq('code',code).maybeSingle();
   if(error)return netMsg('查询失败：'+error.message);
   if(!room)return netMsg('房间不存在');
+  await sb.from('members').delete().eq('user_id',NET.user);
   const {data:ms}=await sb.from('members').select('seat').eq('room_code',code);
   const used=new Set((ms||[]).map(m=>m.seat));
   let seat=0;while(used.has(seat))seat++;
@@ -960,6 +965,7 @@ async function netJoinRoom(){
 }
 async function netEnter(code){
   NET.room=code;
+  try{localStorage.setItem('bl_room',code)}catch(e){}
   $n('netJoin').classList.add('hidden');
   $n('netLobby').classList.remove('hidden');
   $n('onlineScreen').classList.remove('hidden');
@@ -971,6 +977,7 @@ async function netEnter(code){
         .on('broadcast',{event:'notice'},({payload})=>{netMsg(payload.text);refreshLobby()})
         .on('broadcast',{event:'submit'},({payload})=>{if(NET.isHost&&payload)hostReceive(payload)})
         .on('broadcast',{event:'setup'},({payload})=>{if(NET.isHost&&payload)hostSetup(payload)})
+        .on('broadcast',{event:'surrender'},({payload})=>{if(NET.isHost&&payload)hostSurrender(payload.seat)})
         .on('postgres_changes',{event:'*',schema:'public',table:'members',filter:'room_code=eq.'+code},()=>refreshLobby())
         .on('postgres_changes',{event:'UPDATE',schema:'public',table:'rooms',filter:'code=eq.'+code},()=>refreshLobby());
   await NET.ch.subscribe();
@@ -981,7 +988,11 @@ async function refreshLobby(){
   const {data:room}=await sb.from('rooms').select('*').eq('code',NET.room).maybeSingle();
   if(!room){netMsg('房间已被解散');return}
   const {data:ms}=await sb.from('members').select('*').eq('room_code',NET.room).order('seat');
-  NET.members=ms||[];
+  const seen=new Set();
+  NET.members=(ms||[]).filter(m=>{
+    if(m.user_id){if(seen.has(m.user_id))return false;seen.add(m.user_id)}
+    return true;
+  });
   NET.cfg=room.settings||{};
   NET.isHost=room.host_id===NET.user;
   const me=NET.members.find(m=>m.user_id===NET.user);
@@ -1027,7 +1038,7 @@ async function netCopyCode(){
 }
 function packState(){
   return{cfg:G.cfg,round:G.round,phase:G.phase,deadline:NET.deadline||null,
-    players:G.players.map(p=>({id:p.id,suit:p.suit,role:p.role,pos:p.pos,score:p.score,charges:{...p.charges},name:p.name,ai:!!p.ai})),
+    players:G.players.map(p=>({id:p.id,suit:p.suit,role:p.role,pos:p.pos,score:p.score,charges:{...p.charges},name:p.name,ai:!!p.ai,out:!!p.out})),
     tiles:[...G.tiles].map(([k,t])=>[k,{suit:t.suit,value:t.value,rank:t.rank,revealed:t.revealed,claimedBy:t.claimedBy,explorers:[...t.explorers]}]),
     log:G.log.slice(0,60)};
 }
@@ -1043,6 +1054,8 @@ function broadcastState(st){
 function netApplyState(s){
   unpackState(s);
   NET.online=true;NET.submitted=false;NET.waiting=false;
+  const mine=G.players[NET.seat];
+  if(mine&&mine.out)NET.submitted=true;
   if(s.deadline)NET.deadline=s.deadline;
   ui.cat=null;ui.pending=null;ui.targets.clear();ui.turn=-1;
   $n('onlineScreen').classList.add('hidden');
@@ -1055,7 +1068,7 @@ function buildGame(cfg,seats){
   G={cfg,players:[],tiles:new Map(),round:0,phase:'setup',submitted:{},order:[],log:[]};
   seats.forEach(s=>{
     G.players.push({id:s.id,suit:null,role:null,pos:null,score:0,
-      charges:{J:0,Q:0,K:0},ai:!!s.ai,name:s.name});
+      charges:{J:0,Q:0,K:0},ai:!!s.ai,name:s.name,out:false});
   });
   const suits=shuffle(SUITS.slice());
   G.players.forEach((p,i)=>{
@@ -1181,9 +1194,49 @@ function hostReceive(p){
   hostCheck();
 }
 function hostCheck(){
-  const humans=G.players.filter(p=>!p.ai).map(p=>p.id);
+  const humans=G.players.filter(p=>!p.ai&&!p.out).map(p=>p.id);
   if(humans.length&&humans.every(id=>NET.pending[id]))hostResolve();
 }
+function hostSurrender(seat){
+  if(!G)return;
+  const p=G.players[seat];
+  if(!p||p.out)return;
+  p.out=true;
+  pushLog(`${p.name} 认输了，本局只观战。`);
+  broadcastState(packState());
+  hostCheck();
+}
+function surrender(){
+  const me=myPlayer();
+  if(!me||me.out)return;
+  ui.cat=null;ui.pending=null;ui.targets.clear();
+  if(window.NET&&NET.online){
+    NET.ch.send({type:'broadcast',event:'surrender',payload:{seat:NET.seat}});
+    NET.submitted=true;
+    render();
+    return;
+  }
+  me.out=true;
+  pushLog('你认输了，本局只观战。');
+  render();
+  setTimeout(soloAuto,400);
+}
+function soloAuto(){
+  if(!G||G.phase!=='plan'||(window.NET&&NET.online))return;
+  const me=myPlayer();
+  if(!me||!me.out)return;
+  G.submitted[mySeat()]={type:'wait'};
+  for(const p of G.players)if(p.ai&&!p.out)G.submitted[p.id]=aiAction(p);
+  startResolve();
+}
+const endRoundSolo=endRound;
+endRound=function(){
+  endRoundSolo();
+  if(!(window.NET&&NET.online)&&G&&G.phase==='plan'){
+    const me=myPlayer();
+    if(me&&me.out)setTimeout(soloAuto,700);
+  }
+};
 function hostResolve(){
   const sub={};
   for(const p of G.players){
@@ -1227,7 +1280,20 @@ function startCountdown(){
 }
 renderBar=function(){
   if(window.NET&&NET.online&&G){
+    if(G.phase==='end'){
+      $('actionBar').innerHTML='<span class="hint">对局结束</span><button id="btnRank2">查看排名</button><button class="primary" id="btnBackLobby">返回房间</button>';
+      $('btnRank2').onclick=showEnd;
+      $('btnBackLobby').onclick=()=>netBackToLobby();
+      return;
+    }
     if(G.phase==='plan'){
+      const me=G.players[NET.seat];
+      if(me&&me.out){
+        $('actionBar').innerHTML='<span class="hint">已认输，观战中… <b id="netCountdown"></b></span><button id="btnBackLobby">返回房间</button>';
+        $('btnBackLobby').onclick=()=>netBackToLobby();
+        startCountdown();
+        return;
+      }
       if(NET.submitted){
         $('actionBar').innerHTML='<span class="hint">已提交，等待其他玩家… <b id="netCountdown"></b></span>';
       }else{
@@ -1251,11 +1317,27 @@ renderBar=function(){
   }
   renderBarSolo();
 };
+async function netBackToLobby(){
+  clearTimeout(NET.autoT);clearTimeout(NET.setupT);clearInterval(cdTimer);
+  NET.online=false;NET.submitted=false;NET.deadline=0;NET.setupStage='';NET.pending={};
+  ui.cat=null;ui.pending=null;ui.targets.clear();ui.turn=-1;
+  $n('netJoin').classList.add('hidden');
+  $n('netLobby').classList.remove('hidden');
+  $n('onlineScreen').classList.remove('hidden');
+  $n('startScreen').classList.add('hidden');
+  if(NET.isHost&&NET.room){
+    await sb.from('rooms').update({status:'lobby',state:null}).eq('code',NET.room);
+    if(NET.ch)
+      NET.ch.send({type:'broadcast',event:'notice',payload:{text:'房主已结束本局，回到房间后可重新开始'}});
+  }
+  await refreshLobby();
+  netMsg('已回到房间，等人齐后房主可重新开始');
+}
 async function netLeave(){
   if(NET.room){
     try{
       if(NET.isHost)await sb.from('rooms').delete().eq('code',NET.room);
-      else await sb.from('members').delete().eq('room_code',NET.room).eq('user_id',NET.user);
+      else await sb.from('members').delete().eq('user_id',NET.user);
     }catch(e){}
   }
   if(NET.ch){await sb.removeChannel(NET.ch);NET.ch=null}
@@ -1281,7 +1363,10 @@ $n('btnSaveCfg').onclick=()=>netSaveCfg().catch(e=>netMsg(e.message));
 $n('btnNetStart').onclick=()=>hostStart().catch(e=>netMsg(e.message));
 $n('btnLeave').onclick=()=>netLeave().catch(e=>netMsg(e.message));
 $n('btnCopyCode').onclick=()=>netCopyCode();
-try{$n('netName').value=localStorage.getItem('bl_name')||''}catch(e){}
+try{
+  $n('netName').value=localStorage.getItem('bl_name')||'';
+  $n('netCode').value=localStorage.getItem('bl_room')||'';
+}catch(e){}
 $n('btnNetBack').onclick=()=>{
   if(NET.room)return netLeave();
   $n('onlineScreen').classList.add('hidden');
