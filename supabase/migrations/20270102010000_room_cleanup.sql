@@ -39,19 +39,3 @@ end $$;
 drop trigger if exists rooms_guard_trg on public.rooms;
 create trigger rooms_guard_trg before update on public.rooms
 for each row execute function public.rooms_guard();
-
--- 3) 闲置房间自动清理：2 小时无更新的房间连同成员一起删除
-create extension if not exists pg_cron;
-
-create or replace function public.purge_stale_rooms() returns void
-language sql security definer set search_path = public as $$
-  delete from public.rooms where updated_at < now() - interval '2 hours';
-$$;
-
-do $$
-begin
-  perform cron.unschedule('purge_stale_rooms');
-exception when others then null;
-end $$;
-
-select cron.schedule('purge_stale_rooms', '*/15 * * * *', $$select public.purge_stale_rooms();$$);
