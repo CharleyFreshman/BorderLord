@@ -138,7 +138,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
         <li><b>J 直线冲刺</b>：朝一个方向前进两格，路径上不能有玩家或空格。</li>
         <li><b>Q 直角转向</b>：朝一个方向前进一格后转 90° 再走一格，路径上不能有玩家或空格。</li>
         <li><b>K 连续跳跃</b>：跳过前方连续的玩家、空格和已占领土地（至少一格），落在第一块无人土地上。</li>
-        <li>技能移动占一次行动，抵达后需下一轮开荒。</li>
+        <li>技能移动占一次行动；落地格若本人未开荒过，则自动开荒结算。</li>
       </ul>
     </section>
   </aside>
@@ -257,7 +257,7 @@ input,select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #dcc69
   <div class="start">
     <div class="hero"><div class="tag">THE ESTATES ARE SETTLED</div><h2>对局结束</h2><p id="endTitle"></p></div>
     <div class="end-list" id="endList"></div>
-    <div class="start-actions"><button id="btnReview">返回棋盘</button><button class="primary" id="btnAgain">再来一局</button></div>
+    <div class="start-actions"><button id="btnReview">认输观战</button><button class="primary" id="btnAgain">重新开始</button></div>
   </div>
 </div>
 
@@ -651,7 +651,22 @@ function resolveOne(id){
     p.charges[a.skill]--;
     p.pos=a.path[a.path.length-1];ui.flash=key(p.pos);
     setTimeout(()=>{ui.flash=null;if(G)renderBoard()},620);
-    return[`${p.name} 使用 ${a.skill} 技能移动至第 ${p.pos[0]+1} 行第 ${p.pos[1]+1} 列，剩余 ${p.charges[a.skill]} 次。`];
+    const out=[`${p.name} 使用 ${a.skill} 技能移动至第 ${p.pos[0]+1} 行第 ${p.pos[1]+1} 列，剩余 ${p.charges[a.skill]} 次。`];
+    const t=G.tiles.get(key(p.pos));
+    if(t&&t.claimedBy===null&&!t.explorers.has(id)){
+      t.explorers.add(id);
+      if(G.cfg.variant!=='face_up')t.revealed=true;
+      const match=t.suit===p.suit,mult=match?G.cfg.same:G.cfg.diff,pts=(t.rank?RVAL[t.rank]:t.value)*mult;
+      p.score+=pts;
+      const face=`${t.rank||t.value}${SYM[t.suit]}`;
+      if(!match){out.push(`${p.name} 落地自动开荒 ${face}，异花色，得 ${pts} 分。`);return out}
+      t.claimedBy=id;
+      if(t.rank){
+        p.charges[t.rank]+=G.cfg.charges;
+        out.push(`${p.name} 落地自动开荒 ${face}，同花人物牌 ${pts} 分并占领，获得 ${G.cfg.charges} 次 ${t.rank} 技能。`);
+      }else out.push(`${p.name} 落地自动开荒 ${face}，同花色 ${pts} 分并占领。`);
+    }
+    return out;
   }
   if(a.type==='explore'){
     const t=G.tiles.get(key(p.pos));

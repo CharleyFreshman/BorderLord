@@ -216,6 +216,26 @@ class Game:
                 player.skill_charges[rank]-=1
                 old=player.position; player.position=path[-1]
                 events.append({"player":i,"type":"skill_moved","skill":rank,"from":old,"path":path,"to":player.position,"remaining":player.skill_charges[rank]})
+                # 技能落地自动开荒：该格未被占领且本人未开荒过时自动翻开结算
+                tile=self.tiles.get(player.position)
+                if tile is not None and tile.claimed_by is None and i not in tile.explorers:
+                    tile.explorers.add(i)
+                    if self.config.reveal_on_explore: tile.revealed=True
+                    match=tile.suit==player.suit
+                    face_value=tile.value if tile.value is not None else self.config.character_rank_values[tile.rank]
+                    multiplier=self.config.same_suit_multiplier if match else self.config.different_suit_multiplier
+                    points=face_value*multiplier
+                    player.score+=points
+                    if match:
+                        if self.config.matching_land_claimed: tile.claimed_by=i
+                        if tile.is_character:
+                            gained=self.config.skill_charges
+                            player.skill_charges[tile.rank]+=gained
+                        else: gained=0
+                        events.append({"player":i,"type":"auto_match","at":player.position,"suit":tile.suit,"value":face_value,"rank":tile.rank,"points":points,"claimed":tile.claimed_by is not None,"skill_gained":tile.rank if tile.is_character else None,"charges_gained":gained})
+                    else:
+                        if not self.config.mismatch_land_remains: tile.claimed_by=i
+                        events.append({"player":i,"type":"auto_mismatch","at":player.position,"suit":tile.suit,"value":face_value,"rank":tile.rank,"points":points,"claimed":tile.claimed_by is not None})
             elif kind=="explore":
                 target=tuple(action.get("to",player.position))
                 if target!=player.position or target not in self.tiles:
